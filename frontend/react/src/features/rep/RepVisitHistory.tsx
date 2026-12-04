@@ -1,19 +1,19 @@
 import {useState} from 'react';
 import {Notice,Empty} from '../../components/FormPrimitives';
-import type {Any} from '../../lib/legacyTypes';
+import type {VisitHistoryRow} from '../../types/records';
 import {typeLabels} from '../../lib/appHelpers';
 import {useData} from '../../lib/dataHooks';
 import {RepAccountHeader} from './RepAccountHeader';
 
-function RepVisitHistory({refresh,navigate}:Any){
+function RepVisitHistory({refresh,navigate}:{refresh:number;navigate:(key:string)=>void}){
   const [typeFilter,setTypeFilter]=useState('');
   const [page,setPage]=useState(0);
   const [opened,setOpened]=useState('');
   const query=new URLSearchParams({limit:'50',offset:String(page*50)});
   if(typeFilter)query.set('type',typeFilter);
-  const {data,error}=useData('/visits?'+query.toString(),refresh);
-  function visitAreaNames(visit:Any){
-    const names=[...new Set<string>((visit.targets||[]).map((target:Any)=>
+  const {data,error}=useData<VisitHistoryRow[]>('/visits?'+query.toString(),refresh);
+  function visitAreaNames(visit:VisitHistoryRow){
+    const names=[...new Set<string>((visit.targets||[]).map((target)=>
       String(target.areaNameAtVisit||'').trim()).filter(Boolean))];
     return names.join('، ')||'منطقة غير مسجلة';
   }
@@ -32,7 +32,7 @@ function RepVisitHistory({refresh,navigate}:Any){
     {error&&<Notice kind="error">{error}</Notice>}
     {!data&&!error&&<Empty text="جارٍ تحميل سجل الزيارات..."/>}
     {data&&!data.length&&<Empty text="لم يتم تسجيل جولات ضمن هذا النوع بعد"/>}
-    {(data||[]).map((visit:Any)=><div className="rep-legacy-activity-card" key={visit.id}>
+    {(data||[]).map((visit)=><div className="rep-legacy-activity-card" key={visit.id}>
       <div className="rep-legacy-activity-head">
         <div><strong>جولة {typeLabels[visit.type]||visit.type}</strong>
           <small>{String(visit.visitDate||'').slice(0,10)}</small></div>
@@ -40,10 +40,10 @@ function RepVisitHistory({refresh,navigate}:Any){
       </div>
       <div className="rep-legacy-visit-summary">
         <small>📍 {visitAreaNames(visit)}</small>
-        <small>{(visit.targets||[]).map((target:Any)=>target.name).join('، ')||
+        <small>{(visit.targets||[]).map((target)=>target.name).join('، ')||
           'لا توجد جهات مسجلة'}</small>
         {Boolean(visit.products?.length)&&<small>
-          {visit.products.map((product:Any)=>product.name).filter(Boolean).join('، ')}
+          {visit.products.map((product)=>product.name).filter(Boolean).join('، ')}
         </small>}
       </div>
       <button type="button" className="btn outline rep-legacy-report-open"
@@ -60,14 +60,14 @@ function RepVisitHistory({refresh,navigate}:Any){
           <small>{(visit.targets||[]).length} جهة مزارة</small>
         </div>
         <h4 className="rep-legacy-detail-subtitle">الجهات المزارة</h4>
-        {(visit.targets||[]).map((target:Any,index:number)=>
+        {(visit.targets||[]).map((target,index:number)=>
           <div key={target.id||index} className="rep-legacy-setting-row">
             <span>{target.name}</span>
             <small>{target.areaNameAtVisit||'منطقة غير مسجلة'}</small>
           </div>)}
         <h4 className="rep-legacy-detail-subtitle">الأصناف المذكورة في الجولة</h4>
         {!visit.products?.length?<small>لا توجد أصناف مسجلة</small>:
-          visit.products.map((product:Any)=><div className="rep-legacy-setting-row"
+          visit.products.map((product)=><div className="rep-legacy-setting-row"
             key={product.id}>
             <span>{product.name||'صنف غير متاح'}</span>
             <small>الكمية {product.quantity}</small>

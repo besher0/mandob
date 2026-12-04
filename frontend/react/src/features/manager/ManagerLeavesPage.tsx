@@ -1,29 +1,29 @@
 import {useState} from 'react';
 import {Notice,Empty} from '../../components/FormPrimitives';
-import type {Any} from '../../lib/legacyTypes';
+import type {LeaveHistoryRow,UserOption,LeaveReviewStatus} from '../../types/records';
 import {api,patch} from '../../lib/appData';
 import {useData} from '../../lib/dataHooks';
 import {ManagerLegacyHead,managerInitials} from './ManagerUi';
 
-function LegacyManagerLeavesPage({refresh,done}:Any){
+function LegacyManagerLeavesPage({refresh,done}:{refresh:number;done:()=>void}){
   const [status,setStatus]=useState(''),[busy,setBusy]=useState<string|null>(null);
   const [search,setSearch]=useState(''),[repId,setRepId]=useState('');
   const [from,setFrom]=useState(''),[to,setTo]=useState(''),[page,setPage]=useState(0);
-  const {data:users}=useData('/users',refresh);
+  const {data:users}=useData<UserOption[]>('/users',refresh);
   const params=new URLSearchParams({limit:'100',offset:String(page*100)});
   if(status)params.set('status',status);
   if(search.trim())params.set('search',search.trim());
   if(repId)params.set('repId',repId);
   if(from)params.set('from',from);
   if(to)params.set('to',to);
-  const {data,error}=useData('/leaves?'+params.toString(),refresh);
+  const {data,error}=useData<LeaveHistoryRow[]>('/leaves?'+params.toString(),refresh);
   const reset=()=>{setStatus('');setSearch('');setRepId('');
     setFrom('');setTo('');setPage(0);};
   const [actionError,setActionError]=useState('');
-  async function review(id:string,next:string){
+  async function review(id:string,next:LeaveReviewStatus){
     if(busy)return;setBusy(id);setActionError('');
     try{await patch('/leaves/'+id+'/status',{status:next});done();}
-    catch(e:Any){setActionError(e.message||'تعذر تحديث الطلب');}
+    catch(e:unknown){setActionError(e instanceof Error&&e.message?e.message:'تعذر تحديث الطلب');}
     finally{setBusy(null);}
   }
   const statusText=(value:string)=>value==='APPROVED'?'مقبولة':
@@ -37,7 +37,7 @@ function LegacyManagerLeavesPage({refresh,done}:Any){
       <select className="select" value={repId} onChange={e=>{
         setRepId(e.target.value);setPage(0)}}>
         <option value="">كل المندوبين</option>
-        {(users||[]).filter((u:Any)=>u.role==='REP').map((rep:Any)=>
+        {(users||[]).filter((u)=>u.role==='REP').map((rep)=>
           <option key={rep.id} value={rep.id}>{rep.name}</option>)}
       </select>
       <select className="select" value={status} onChange={e=>{
@@ -56,7 +56,7 @@ function LegacyManagerLeavesPage({refresh,done}:Any){
     {error&&<Notice kind="error">{error}</Notice>}{actionError&&<Notice kind="error">{actionError}</Notice>}
     {!data&&!error?<Empty text="جارٍ تحميل طلبات الإجازة..."/>:!data?.length?<div className="card manager-empty-card">
       <strong>لا توجد طلبات إجازة حالياً</strong></div>:
-      <div className="request-list manager-leave-list">{data.map((leave:Any)=><div
+      <div className="request-list manager-leave-list">{data.map((leave)=><div
         className="card request manager-leave-card" key={leave.id}>
         <div className="avatar">{managerInitials(leave.repName)}</div>
         <div className="manager-leave-body">

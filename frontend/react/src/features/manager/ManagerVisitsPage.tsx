@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {Notice,Empty} from '../../components/FormPrimitives';
 import EndLocationArea from '../../EndLocationArea';
 import {downloadFile} from '../../utils/downloadFile.mjs';
-import type {Any} from '../../lib/legacyTypes';
+import type {VisitHistoryRow,DirectoryOption,UserOption} from '../../types/records';
 import {typeLabels} from '../../lib/appHelpers';
 import {api} from '../../lib/appData';
 import {today} from '../../lib/formValues';
@@ -10,7 +10,7 @@ import {useData} from '../../lib/dataHooks';
 import {ManagerLegacyHead} from './ManagerUi';
 import {useCloseOnEscape} from '../../hooks/useCloseOnEscape';
 
-function ManagerVisitDetailsModal({selected,onClose}:{selected:Any;onClose:()=>void}){
+function ManagerVisitDetailsModal({selected,onClose}:{selected:VisitHistoryRow|null;onClose:()=>void}){
   useCloseOnEscape(Boolean(selected),onClose);
   return selected&&<div className="modal-backdrop show manager-inline-modal"
       onMouseDown={e=>{if(e.currentTarget===e.target)onClose()}}>
@@ -22,10 +22,10 @@ function ManagerVisitDetailsModal({selected,onClose}:{selected:Any;onClose:()=>v
           <div className="meta"><span>عدد الجهات</span><b>{selected.targets?.length||0}</b></div>
           <div className="meta"><span>دقة GPS</span><b>{selected.location?.accuracy?('±'+Math.round(selected.location.accuracy)+' م'):'—'}</b></div>
         </div>
-        <h4>الجهات</h4><div className="manager-detail-list">{selected.targets?.map((target:Any)=>
+        <h4>الجهات</h4><div className="manager-detail-list">{selected.targets?.map((target)=>
           <div key={target.id}><b>{target.name}</b><small>{target.areaNameAtVisit||'منطقة غير مسجلة'}</small></div>)}</div>
         <h4>الأصناف</h4><div className="manager-chip-row">{selected.products?.length?
-          selected.products.map((product:Any)=><span key={product.id}>{product.name} • {product.quantity}</span>):
+          selected.products.map((product)=><span key={product.id}>{product.name} • {product.quantity}</span>):
           <span>لم تسجل أصناف</span>}</div>
         {selected.note&&<div className="visit-note-detail"><h4>ملاحظة الجولة</h4>
           <p>{selected.note}</p></div>}
@@ -36,20 +36,20 @@ function ManagerVisitDetailsModal({selected,onClose}:{selected:Any;onClose:()=>v
       </div>
     </div>||null;
 }
-function LegacyManagerVisitsPage({refresh}:Any){
-  const {data:users}=useData('/users',refresh);
-  const {data:areas}=useData('/areas',refresh);
+function LegacyManagerVisitsPage({refresh}:{refresh:number}){
+  const {data:users}=useData<UserOption[]>('/users',refresh);
+  const {data:areas}=useData<DirectoryOption[]>('/areas',refresh);
   const [areaId,setAreaId]=useState('');
   const [page,setPage]=useState(0);
   const [busy,setBusy]=useState(false),[exportError,setExportError]=useState('');
   const [search,setSearch]=useState(''),[type,setType]=useState(''),[repId,setRepId]=useState('');
-  const [from,setFrom]=useState(''),[to,setTo]=useState(''),[selected,setSelected]=useState<Any>(null);
+  const [from,setFrom]=useState(''),[to,setTo]=useState(''),[selected,setSelected]=useState<VisitHistoryRow|null>(null);
   const params=new URLSearchParams({limit:'100',offset:String(page*100)});
   if(type)params.set('type',type);if(repId)params.set('repId',repId);
   if(areaId)params.set('areaId',areaId);
   if(search.trim())params.set('search',search.trim());
   if(from)params.set('from',from);if(to)params.set('to',to);
-  const {data,error}=useData('/visits?'+params.toString(),refresh);
+  const {data,error}=useData<VisitHistoryRow[]>('/visits?'+params.toString(),refresh);
   const shown=data||[];
   const reset=()=>{setSearch('');setType('');setRepId('');setAreaId('');
     setFrom('');setTo('');setPage(0);};
@@ -63,7 +63,7 @@ function LegacyManagerVisitsPage({refresh}:Any){
       if(type)query.set('type',type);if(repId)query.set('repId',repId);
       if(areaId)query.set('areaId',areaId);if(search.trim())query.set('search',search.trim());
       await downloadFile('/api/reports/visits.xlsx?'+query.toString(),'idm-team-visits.xlsx','تعذر تصدير السجل');
-    }catch(error:Any){setExportError(error.message||'تعذر التنزيل');}
+    }catch(error:unknown){setExportError(error instanceof Error&&error.message?error.message:'تعذر التنزيل');}
     finally{setBusy(false);}
   }
   return <div className="manager-legacy-page">
@@ -78,10 +78,10 @@ function LegacyManagerVisitsPage({refresh}:Any){
         <option value="">كل أنواع الجولات</option>{Object.entries(typeLabels).map(([value,label])=>
           <option key={value} value={value}>{label}</option>)}</select>
       <select className="select" value={repId} onChange={e=>{setRepId(e.target.value);setPage(0)}}>
-        <option value="">كل المندوبين</option>{(users||[]).filter((x:Any)=>x.role==='REP').map((x:Any)=>
+        <option value="">كل المندوبين</option>{(users||[]).filter((x)=>x.role==='REP').map((x)=>
           <option key={x.id} value={x.id}>{x.name}</option>)}</select>
       <select className="select" value={areaId} onChange={e=>{setAreaId(e.target.value);setPage(0)}}>
-        <option value="">كل المناطق</option>{(areas||[]).map((area:Any)=>
+        <option value="">كل المناطق</option>{(areas||[]).map((area)=>
           <option value={area.id} key={area.id}>{area.name}</option>)}
       </select>
       <label className="manager-date-field">من <input className="select" type="date"
@@ -97,9 +97,9 @@ function LegacyManagerVisitsPage({refresh}:Any){
       {!data&&!error?<Empty text="جارٍ تحميل الجولات..."/>:!shown.length?<Empty/>:
       <table><thead><tr><th>المندوب</th><th>نوع الجولة</th><th>المنطقة</th>
         <th>عدد الزيارات</th><th>التاريخ</th><th></th></tr></thead>
-        <tbody>{shown.map((visit:Any)=><tr key={visit.id}>
+        <tbody>{shown.map((visit)=><tr key={visit.id}>
           <td>{visit.repName}</td><td>{typeLabels[visit.type]||visit.type}</td>
-          <td>{[...new Set((visit.targets||[]).map((x:Any)=>x.areaNameAtVisit).filter(Boolean))].join('، ')||'—'}</td>
+          <td>{[...new Set((visit.targets||[]).map((x)=>x.areaNameAtVisit).filter(Boolean))].join('، ')||'—'}</td>
           <td>{visit.targets?.length||0}</td><td>{visit.visitDate}</td>
           <td><button className="btn" type="button" onClick={()=>setSelected(visit)}>عرض التفاصيل</button></td>
         </tr>)}</tbody></table>}

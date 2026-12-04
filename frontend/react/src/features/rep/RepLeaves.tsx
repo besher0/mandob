@@ -1,6 +1,6 @@
 import React,{useState} from 'react';
 import {Notice,Empty} from '../../components/FormPrimitives';
-import type {Any} from '../../lib/legacyTypes';
+import type {LeaveHistoryRow,LeaveBalance} from '../../types/records';
 import {api,post} from '../../lib/appData';
 import {val} from '../../lib/formValues';
 import {useData} from '../../lib/dataHooks';
@@ -21,14 +21,14 @@ async function encodeLeaveAttachment(file:File){
   });
   return {fileName:file.name,mimeType:file.type,base64:result.split(',')[1]||''};
 }
-function RepLeaves({refresh,onSaved,navigate}:Any){
+function RepLeaves({refresh,onSaved,navigate}:{refresh:number;onSaved:()=>void;navigate:(key:string)=>void}){
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [success,setSuccess]=useState('');
   const [version,setVersion]=useState(0);
-  const {data:leaves,error:listError}=useData('/leaves?limit=100&offset=0',
+  const {data:leaves,error:listError}=useData<LeaveHistoryRow[]>('/leaves?limit=100&offset=0',
     String(refresh)+':'+version);
-  const {data:balance,error:balanceError}=useData('/rep-leave-balance',
+  const {data:balance,error:balanceError}=useData<LeaveBalance>('/rep-leave-balance',
     String(refresh)+':'+version);
   async function submit(e:React.FormEvent<HTMLFormElement>){
     e.preventDefault();
@@ -50,7 +50,7 @@ function RepLeaves({refresh,onSaved,navigate}:Any){
       setSuccess('تم إرسال طلب الإجازة للمدير');
       setVersion(v=>v+1);
       onSaved();
-    }catch(err:Any){setError(err.message||'تعذر إرسال طلب الإجازة');}
+    }catch(err:unknown){setError(err instanceof Error&&err.message?err.message:'تعذر إرسال طلب الإجازة');}
     finally{setBusy(false);}
   }
   const statuses:Record<string,string>={PENDING:'قيد المراجعة',
@@ -95,7 +95,7 @@ function RepLeaves({refresh,onSaved,navigate}:Any){
     {listError&&<Notice kind="error">{listError}</Notice>}
     {!leaves&&!listError&&<Empty text="جارٍ تحميل الإجازات..."/>}
     {leaves&&!leaves.length&&<Empty text="لم تقدم طلب إجازة بعد"/>}
-    {(leaves||[]).map((leave:Any)=><div className="rep-legacy-activity-card" key={leave.id}>
+    {(leaves||[]).map((leave)=><div className="rep-legacy-activity-card" key={leave.id}>
       <div className="rep-legacy-activity-head">
         <div><strong>إجازة {leave.type}</strong>
           <small>{String(leave.fromDate).slice(0,10)} — {String(leave.toDate).slice(0,10)}</small></div>

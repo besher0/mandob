@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "node --test",
-    "test:coverage": "node --experimental-test-coverage --test"
+    "test:coverage": "node --experimental-test-coverage --test-coverage-include=\"src/**/*.mjs\" --test"
   },
   "dependencies": {
     "react": "^18.3.1",

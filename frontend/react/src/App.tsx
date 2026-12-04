@@ -1,7 +1,6 @@
 import React,{useEffect,useState,useRef} from 'react';
 import {BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useOutletContext, useSearchParams} from 'react-router-dom';
 import AreaOrganization from './AreaOrganization';
-import CompanySalesPage from './CompanySalesPage';
 import {buildCompanyAreaStats} from './companyAreaCoverage.mjs';
 import EndLocationArea from './EndLocationArea';
 import {ManagerDashboardV2} from './ManagerDashboardV2';
@@ -25,6 +24,13 @@ import {RefAnalysisHead,RefAnalysisKpis,RefDoctorAnalysisCard,RefDistribution,
   RefAreaAnalysisCard,RefProductAnalysisCard,RefCyclesTable,RefAnalysisEmpty}
   from './RepAnalysisV2Cards';
 type Any=any;
+// Sales is an isolated workspace; load it only on a sales route.
+const LazyCompanySalesPage=React.lazy(()=>import('./CompanySalesPage'));
+function CompanySalesPage(props:React.ComponentProps<typeof LazyCompanySalesPage>){
+  return <React.Suspense fallback={<div className="loading" role="status">جارٍ تحميل المبيعات...</div>}>
+    <LazyCompanySalesPage {...props}/>
+  </React.Suspense>;
+}
 const labels:Record<string,string>={SUPER_ADMIN:'مدير النظام',COMPANY_ADMIN:'مدير الشركة',
   TEAM_MANAGER:'مدير الفريق',REP:'مندوب طبي',SALES_MANAGER:'مدير المبيعات'};
 const typeLabels:Record<string,string>={DOCTOR:'أطباء',PHARMACY:'صيدليات',HOSPITAL:'مشافي'};

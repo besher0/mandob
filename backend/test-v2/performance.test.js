@@ -8,15 +8,14 @@ const {performance}=require('node:perf_hooks');
 test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
   skip:process.env.RUN_PERF_TESTS!=='1',timeout:180000
 },async()=>{
-  // The HTTP load stage must never run against a production or remote DB.
-  if(process.env.RUN_LOAD_TESTS==='1'){
-    const db=new URL(process.env.DATABASE_URL||'');
-    assert.ok(['postgresql:','postgres:'].includes(db.protocol));
-    assert.ok(['localhost','127.0.0.1','[::1]'].includes(db.hostname),
-      'Load testing is restricted to loopback PostgreSQL');
-    assert.equal(db.pathname,'/mandob_test','Load testing requires mandob_test');
-    assert.notEqual(process.env.NODE_ENV,'production');
-  }
+  // All synthetic fixtures, including non-HTTP performance tests, must
+  // never create or delete data in a production or remote database.
+  const db=new URL(process.env.DATABASE_URL||'');
+  assert.ok(['postgresql:','postgres:'].includes(db.protocol));
+  assert.ok(['localhost','127.0.0.1','[::1]'].includes(db.hostname),
+    'Performance testing is restricted to loopback PostgreSQL');
+  assert.equal(db.pathname,'/mandob_test','Performance testing requires mandob_test');
+  assert.notEqual(process.env.NODE_ENV,'production');
   const {prisma}=require('../src/auth');
   const {getFrequency}=require('../src/analytics-service');
   const seed=randomUUID().slice(0,10),stats={};
@@ -116,14 +115,14 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
       const base='http://127.0.0.1:'+server.address().port;
       const endpoints=['/api/me','/api/visits?limit=20&offset=0',
         '/api/leaves?limit=20&offset=0','/api/dashboard'];
-      async function request(index){
+      async function request(index,session={token,userId:admin.id}){
         const path=endpoints[index%endpoints.length],started=performance.now();
         try{
           const response=await fetch(base+path,{
-            headers:{Cookie:'mandob_session='+token},signal:AbortSignal.timeout(30000)
+            headers:{Cookie:'mandob_session='+session.token},signal:AbortSignal.timeout(30000)
           });
           const body=await response.json();
-          const valid=response.status===200&&(path==='/api/me'?body?.user?.id===admin.id:
+          const valid=response.status===200&&(path==='/api/me'?body?.user?.id===session.userId:
             path.startsWith('/api/visits')||path.startsWith('/api/leaves')?
               Array.isArray(body)&&body.length===20:
               typeof body?.visits==='number');
@@ -154,6 +153,58 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
           assert.equal(failed,0,'Read burst returned errors at concurrency '+concurrency);
         }
         assert.equal(stages.length,4);
+        if(process.env.RUN_SUSTAINED_LOAD_TESTS==='1'){
+          // Distinct synthetic users and sessions. No passwords are usable and
+          // only read endpoints are exercised. Each virtual user has at most
+          // one request outstanding and at most twenty requests per stage.
+          const users=Array.from({length:250},(_,i)=>({
+            id:randomUUID(),companyId:company.id,name:'Synthetic admin '+i,
+            username:'perf-vu-'+seed+'-'+i,role:'COMPANY_ADMIN',
+            passwordHash:'BENCHMARK_NO_LOGIN'
+          }));
+          await prisma.user.createMany({data:users});
+          const sessions=users.map(user=>({userId:user.id,token:randomBytes(32).toString('hex')}));
+          await prisma.authSession.createMany({data:sessions.map(session=>({
+            userId:session.userId,tokenHash:createHash('sha256').update(session.token).digest('hex'),
+            expiresAt:new Date(Date.now()+10*60*1000)
+          }))});
+          const results=[];
+          try{
+            for(const concurrentUsers of [50,100,250]){
+              const started=performance.now(),deadline=started+5000;
+              const cpuStart=process.cpuUsage();
+              const samples=(await Promise.all(sessions.slice(0,concurrentUsers).map(async(session,index)=>{
+                const rows=[];
+                for(let n=0;n<20&&(n===0||performance.now()<deadline);n++)
+                  rows.push(await request(index+n,session));
+                return rows;
+              }))).flat();
+              const elapsed=performance.now()-started,cpu=process.cpuUsage(cpuStart);
+              const durations=samples.map(row=>row.ms).sort((a,b)=>a-b);
+              const percentile=p=>Number(durations[Math.ceil(p*durations.length)-1].toFixed(1));
+              const statusCounts={};
+              for(const row of samples)statusCounts[row.status]=(statusCounts[row.status]||0)+1;
+              const failed=samples.filter(row=>!row.valid).length;
+              const result={concurrentUsers,requests:samples.length,failed,statusCounts,
+                elapsedMs:Number(elapsed.toFixed(1)),p50Ms:percentile(.5),
+                p95Ms:percentile(.95),p99Ms:percentile(.99),
+                requestsPerSecond:Number((samples.length*1000/elapsed).toFixed(1)),
+                rssMiB:Number((process.memoryUsage().rss/1048576).toFixed(1)),
+                combinedProcessCpuPercent:Number(((cpu.user+cpu.system)/1000/elapsed*100).toFixed(1))};
+              results.push(result);
+              console.log('MANDOB_MULTI_USER_LOAD '+JSON.stringify(result));
+              // Report overload, but fail any cross-user or invalid success.
+              assert.ok(samples.every(row=>row.status!==200||row.valid),
+                'A successful response did not match its authenticated user or expected shape');
+            }
+            assert.equal(results.length,3);
+            // Capacity is observational; require at least the 50-user stage
+            // to complete without errors as a regression smoke threshold.
+            assert.equal(results[0].failed,0,'50-user read scenario returned errors');
+          }finally{
+            await prisma.authSession.deleteMany({where:{userId:{in:users.map(user=>user.id)}}});
+          }
+        }
       }finally{
         await new Promise(resolve=>{server.close(resolve);server.closeAllConnections()});
         await prisma.authSession.deleteMany({where:{userId:admin.id}});

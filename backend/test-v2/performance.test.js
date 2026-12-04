@@ -3,7 +3,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {randomUUID,randomBytes,createHash}=require('node:crypto');
 const {once}=require('node:events');
-const {performance}=require('node:perf_hooks');
+const {performance,monitorEventLoopDelay}=require('node:perf_hooks');
 
 test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
   skip:process.env.RUN_PERF_TESTS!=='1',timeout:180000
@@ -126,9 +126,9 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
             path.startsWith('/api/visits')||path.startsWith('/api/leaves')?
               Array.isArray(body)&&body.length===20:
               typeof body?.visits==='number');
-          return {status:response.status,valid,ms:performance.now()-started};
+          return {path,status:response.status,valid,ms:performance.now()-started};
         }catch{
-          return {status:0,valid:false,ms:performance.now()-started};
+          return {path,status:0,valid:false,ms:performance.now()-started};
         }
       }
       try{
@@ -173,13 +173,22 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
             for(const concurrentUsers of [50,100,250]){
               const started=performance.now(),deadline=started+5000;
               const cpuStart=process.cpuUsage();
+              const lag=monitorEventLoopDelay({resolution:20});
+              lag.enable();
               const samples=(await Promise.all(sessions.slice(0,concurrentUsers).map(async(session,index)=>{
                 const rows=[];
                 for(let n=0;n<20&&(n===0||performance.now()<deadline);n++)
                   rows.push(await request(index+n,session));
                 return rows;
               }))).flat();
+              lag.disable();
               const elapsed=performance.now()-started,cpu=process.cpuUsage(cpuStart);
+              const perEndpoint=endpoints.map(path=>{
+                const rows=samples.filter(row=>row.path===path);
+                const ms=rows.map(row=>row.ms).sort((a,b)=>a-b);
+                const p95=ms.length?Number(ms[Math.ceil(.95*ms.length)-1].toFixed(1)):null;
+                return {path,requests:rows.length,failed:rows.filter(row=>!row.valid).length,p95Ms:p95};
+              });
               const durations=samples.map(row=>row.ms).sort((a,b)=>a-b);
               const percentile=p=>Number(durations[Math.ceil(p*durations.length)-1].toFixed(1));
               const statusCounts={};
@@ -190,7 +199,11 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
                 p95Ms:percentile(.95),p99Ms:percentile(.99),
                 requestsPerSecond:Number((samples.length*1000/elapsed).toFixed(1)),
                 rssMiB:Number((process.memoryUsage().rss/1048576).toFixed(1)),
-                combinedProcessCpuPercent:Number(((cpu.user+cpu.system)/1000/elapsed*100).toFixed(1))};
+                combinedProcessCpuPercent:Number(((cpu.user+cpu.system)/1000/elapsed*100).toFixed(1)),
+                eventLoopP95Ms:Number((lag.percentile(95)/1e6).toFixed(1)),
+                perEndpoint};
+              assert.equal(perEndpoint.reduce((n,row)=>n+row.requests,0),samples.length);
+              assert.equal(perEndpoint.reduce((n,row)=>n+row.failed,0),failed);
               results.push(result);
               console.log('MANDOB_MULTI_USER_LOAD '+JSON.stringify(result));
               // Report overload, but fail any cross-user or invalid success.

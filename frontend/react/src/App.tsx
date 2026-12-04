@@ -1,6 +1,7 @@
 import React,{useEffect,useState,useRef} from 'react';
 import {BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useOutletContext, useSearchParams} from 'react-router-dom';
 import AreaOrganization from './AreaOrganization';
+import {Section,Notice,Empty,Submit,TextInput,SpecialtyInput,SpecialtyMultiPicker,SelectInput,Form} from './components/FormPrimitives';
 import {buildCompanyAreaStats} from './companyAreaCoverage.mjs';
 import EndLocationArea from './EndLocationArea';
 import {ManagerDashboardV2} from './ManagerDashboardV2';
@@ -46,68 +47,10 @@ const today=()=>{
   const local=new Date(now.getTime()-now.getTimezoneOffset()*60000);
   return local.toISOString().slice(0,10);
 };
-function Section({title,children,actions}:Any){
-  return <section className="section"><div className="section-title"><h2>{title}</h2>{actions}</div>{children}</section>;
-}
-function Notice({children,kind='info'}:Any){return <div className={'notice '+kind} role={kind==='error'?'alert':'status'}>{children}</div>}
-function Empty({text='لا توجد بيانات بعد'}:Any){return <div className="empty">{text}</div>}
-function Submit({children='حفظ'}:Any){return <button type="submit" className="btn primary">{children}</button>}
-function TextInput({name,label,type='text',required=true,placeholder='',defaultValue,listId,max}:Any){
-  return <label className="field">{label}<input name={name} type={type} required={required}
-    placeholder={placeholder} defaultValue={defaultValue} list={listId} max={max}/></label>;
-}
-
-function SpecialtyInput({name='specialty',label='الاختصاص',options=[],defaultValue='',
-  required=true}:Any){
-  const listId=React.useId();
-  return <label className="field">{label}
-    <input type="text" name={name} required={required} defaultValue={defaultValue||''}
-      list={listId} placeholder="اختر من القائمة أو اكتب اختصاصاً جديداً"/>
-    <datalist id={listId}>{(options||[]).map((item:string)=>
-      <option value={item} key={item}/>)}</datalist>
-  </label>;
-}
-function SpecialtyMultiPicker({name,label,options=[],initial=[]}:Any){
-  const initialValues=[...new Set<string>((initial||[]).filter(Boolean))];
-  const [checked,setChecked]=useState<string[]>(initialValues);
-  const catalog=[...new Set<string>([...(options||[]),...initialValues])];
-  return <div className="rep-specialty-picker">
-    <strong>{label}</strong>
-    <div className="check-grid">
-      {catalog.map((specialty:string)=><label key={specialty} className="check-item">
-        <input type="checkbox" name={name} value={specialty}
-          checked={checked.includes(specialty)}
-          onChange={e=>setChecked(old=>e.target.checked?
-            [...old,specialty]:old.filter(item=>item!==specialty))}/>
-        {specialty}
-      </label>)}
-    </div>
-    <label className="field">إضافة اختصاص جديد (اختياري)
-      <input name={name+'Extra'} placeholder="اكتب الاختصاص، ويمكن إضافة أكثر من واحد بفاصلة"/>
-    </label>
-  </div>;
-}
 function selectedSpecialties(fd:FormData,name:string){
   const extra=val(fd,name+'Extra').split(/[,،]/).map(x=>x.trim()).filter(Boolean);
   return [...new Set([...fd.getAll(name).map(value=>String(value).trim()).filter(Boolean),
     ...extra])];
-}
-function SelectInput({name,label,options,required=true,placeholder='اختر...',defaultValue}:Any){
-  return <label className="field">{label}<select name={name} required={required} defaultValue={defaultValue}>
-    <option value="">{placeholder}</option>{options.map((o:Any)=><option key={o.value} value={o.value}>{o.label}</option>)}</select></label>;
-}
-function Form({children,onSave}:Any){
-  const [error,setError]=useState(''),[busy,setBusy]=useState(false),[success,setSuccess]=useState('');
-  async function submit(e:React.FormEvent<HTMLFormElement>){
-    e.preventDefault();setError('');setSuccess('');setBusy(true);
-    const form=e.currentTarget;
-    try{await onSave(new FormData(form));setSuccess('تم الحفظ بنجاح');form.reset();}
-    catch(err:Any){setError(err.message||'حدث خطأ');}
-    finally{setBusy(false);}
-  }
-  return <form className="form" onSubmit={submit}>{children}{error&&<Notice kind="error">{error}</Notice>}
-    {success&&<Notice kind="success">{success}</Notice>}<button disabled={busy} type="submit" className="btn primary">
-      {busy?'جارٍ الحفظ...':'حفظ التغييرات'}</button></form>;
 }
 
 // One cache per authenticated SPA. Login/logout clear it; refresh versions

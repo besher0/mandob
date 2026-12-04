@@ -13,6 +13,16 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/check-import-artifacts.py
+  import-history-review:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 scripts/check-import-history.py
   backend:
     runs-on: ubuntu-latest
     services:

@@ -8,7 +8,7 @@ Scope: `refactor/security-hardening`. No production deployment, database changes
 - Frontend npm audit: zero affected packages.
 - Backend npm audit: five affected packages (three high, two moderate), down from six before the Effect patch.
 - Prisma is pinned at 6.19.3 and its Effect 3.x dependency is overridden to 3.22.1. Revisit and remove the override when upgrading to a supported Prisma release that includes a patched dependency.
-- Legacy import source archive is generated with `python3 scripts/build-import-package.py`; CI checks tracked sensitive artifact filenames and exact archive/source consistency. This narrow check is not a full secret scan and does not inspect repository history.
+- Legacy import source archive is generated with `python3 scripts/build-import-package.py`; CI checks tracked sensitive artifact filenames and exact archive/source consistency. A separate read-only CI job checks potentially sensitive filenames in reachable Git history using a complete checkout, reports counts only, and fails if such paths exist. Neither check is a full content-based secret scan; other branches and inaccessible/deleted refs are not certified.
 
 ## Outstanding security work requiring a separate compatibility review
 

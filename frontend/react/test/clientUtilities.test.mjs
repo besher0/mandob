@@ -45,3 +45,14 @@ test('shared download keeps filename and credentials and revokes object URLs',as
   fetchMock.mock.mockImplementation(async()=>new Response(JSON.stringify({error:'export denied'}),{status:403}));
   await assert.rejects(downloadFile('/api/report','idm-report.xlsx','fallback'),/export denied/);
 });
+
+test('shared API rejects malformed successful JSON, but supports no-content responses',async t=>{
+  const fetchMock=t.mock.method(globalThis,'fetch',async()=>new Response('<html>proxy error</html>',{status:200}));
+  await assert.rejects(requestJson('/api/example'),error=>error instanceof ApiError&&error.status===200&&/غير صالحة/.test(error.message));
+  fetchMock.mock.mockImplementation(async()=>new Response(null,{status:204}));
+  assert.deepEqual(await requestJson('/api/example'),{});
+  fetchMock.mock.mockImplementation(async()=>new Response(null,{status:205}));
+  assert.deepEqual(await requestJson('/api/example'),{});
+  fetchMock.mock.mockImplementation(async()=>new Response('null',{status:503}));
+  await assert.rejects(requestJson('/api/example'),error=>error instanceof ApiError&&error.status===503);
+});

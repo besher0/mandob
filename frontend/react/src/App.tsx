@@ -5666,7 +5666,20 @@ function RoutedApp(){
   const [user,setUser]=useState<User|null>(null),[loading,setLoading]=useState(true),[revision,setRevision]=useState(0);
   const [shellError,setShellError]=useState('');
   useEffect(()=>{
-    api('/me').then(data=>setUser(data.user)).catch(()=>{}).finally(()=>setLoading(false));
+    let active=true;
+    const controller=new AbortController();
+    api('/me',{signal:controller.signal})
+      .then(data=>{
+        if(!active)return;
+        if(!data?.user)throw new Error('استجابة الجلسة غير صالحة');
+        setUser(data.user);
+      })
+      .catch(error=>{
+        if(active&&error?.status!==401)
+          setShellError(error?.message||'تعذر التحقق من الجلسة');
+      })
+      .finally(()=>{if(active)setLoading(false)});
+    return()=>{active=false;controller.abort()};
   },[]);
   useEffect(()=>{
     if(!loading&&!user&&location.pathname!=='/login')navigate('/login',{replace:true});
@@ -5859,17 +5872,21 @@ function Records({kind,refresh,user}:Any){
   },[path,refresh,reload,query]);
   useEffect(()=>{
     let valid=true;setLoading(true);setError('');
-    api(path+'?limit='+pageSize+'&offset='+offset+(query?'&'+query:''))
+    const controller=new AbortController();
+    api(path+'?limit='+pageSize+'&offset='+offset+(query?'&'+query:''),{signal:controller.signal})
       .then((rows:Any[])=>{
         if(!valid)return;
-        setData(previous=>offset===0?rows:[
-          ...previous,...rows.filter(row=>!previous.some(item=>item.id===row.id))
-        ]);
+        if(!Array.isArray(rows))throw new Error('استجابة السجل غير صالحة');
+        setData(previous=>{
+          if(offset===0)return rows;
+          const previousIds=new Set(previous.map(item=>item.id));
+          return [...previous,...rows.filter(row=>!previousIds.has(row.id))];
+        });
         setHasMore(rows.length===pageSize);
       })
       .catch((e:Error)=>{if(valid)setError(e.message)})
       .finally(()=>{if(valid)setLoading(false)});
-    return()=>{valid=false};
+    return()=>{valid=false;controller.abort()};
   },[path,refresh,reload,offset,retry,query]);
   async function review(id:string,status:string){
     if(reviewBusy)return;

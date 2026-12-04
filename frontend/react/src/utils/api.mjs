@@ -12,7 +12,14 @@ export async function requestJson(url,options={},messages={}){
   }catch{
     throw new ApiError(messages.networkError||'تعذر الاتصال بالخادم. تحقق من الشبكة ثم أعد المحاولة.');
   }
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw new ApiError(data.error||messages.httpError||'تعذر تنفيذ الطلب',response.status,data.code);
+  if(response.status===204||response.status===205)return {};
+  let data;
+  try{
+    data=await response.json();
+  }catch{
+    if(response.ok)throw new ApiError('استجابة غير صالحة من الخادم. أعد المحاولة.',response.status);
+    data={};
+  }
+  if(!response.ok)throw new ApiError(data?.error||messages.httpError||'تعذر تنفيذ الطلب',response.status,data?.code);
   return data;
 }

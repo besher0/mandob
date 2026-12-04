@@ -1,8 +1,9 @@
+import {readAppSource} from '../test-support/sourceInventory.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
-const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
+const app=readAppSource();
 const entry=readFileSync(new URL('../src/main.tsx',import.meta.url),'utf8');
 const css=readFileSync(new URL('../src/visual-parity-v2.css',import.meta.url),'utf8');
 const classic=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');

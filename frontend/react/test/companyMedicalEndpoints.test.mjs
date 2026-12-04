@@ -1,7 +1,8 @@
+import {readAppSource} from '../test-support/sourceInventory.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
+const app=readAppSource();
 const routes=readFileSync(new URL('../../../backend/src/routes/medical.js',import.meta.url),'utf8');
 const view=app.slice(app.indexOf('function CompanyDataPage('),
   app.indexOf('function companyPrintReport('));

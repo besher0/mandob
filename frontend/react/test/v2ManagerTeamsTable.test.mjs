@@ -1,7 +1,8 @@
+import {readAppSource} from '../test-support/sourceInventory.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
+const app=readAppSource();
 const css=readFileSync(new URL('../src/team-manager-dashboard-v2.css',import.meta.url),'utf8');
 const start=app.indexOf('function LegacyManagerTeamsPage(');
 const end=app.indexOf('function LegacyManagerMedicalPage(',start);

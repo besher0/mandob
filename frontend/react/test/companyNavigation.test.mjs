@@ -1,7 +1,8 @@
+import {readAppSource} from '../test-support/sourceInventory.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
+const app=readAppSource();
 const css=readFileSync(new URL('../src/company-violet-theme.css',import.meta.url),'utf8');
 const menus=app.slice(app.indexOf('const menus:'));
 const companyMenu=menus.slice(menus.indexOf('COMPANY_ADMIN:['),menus.indexOf('TEAM_MANAGER:['));
@@ -79,7 +80,7 @@ test('company roles and employees have independent in-page sections, without cus
 });
 
 test('sales stays hidden from the company navigation and the dedicated sales role retains access',()=>{
-  assert.match(app,/React\.lazy\(\(\)=>import\('\.\/CompanySalesPage'\)\)/);
+  assert.match(app,/React\.lazy\(\(\)=>import\('\.\.\/CompanySalesPage'\)\)/);
   assert.match(app,/case 'sales':return <CompanySalesPage/);
   assert.match(menus,/SALES_MANAGER:\[\['sales','المبيعات'\]\]/);
   assert.match(app,/if\(user\.role==='SALES_MANAGER'\)return section==='sales'\?<CompanySalesPage[^>]+managerMode/);

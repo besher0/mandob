@@ -1,8 +1,9 @@
+import {readAppSource} from '../test-support/sourceInventory.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
-const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
+const app=readAppSource();
 const css=readFileSync(new URL('../src/company-violet-theme.css',import.meta.url),'utf8');
 const users=app.slice(app.indexOf('function Users('),app.indexOf('\nfunction ',app.indexOf('function Users(')+10));
 const access=app.slice(app.indexOf('function CompanyAccessPage('),app.indexOf('function CompanyAdminRoute('));

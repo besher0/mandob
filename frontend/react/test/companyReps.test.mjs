@@ -1,7 +1,8 @@
+import {readAppSource} from '../test-support/sourceInventory.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
+const app=readAppSource();
 const editors=readFileSync(new URL('../src/ManagerV2Editors.tsx',import.meta.url),'utf8');
 const css=readFileSync(new URL('../src/manager-v2-editors.css',import.meta.url),'utf8');
 test('company reps uses bounded server paging and search without altering other roles',()=>{

@@ -13,6 +13,21 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/check-import-artifacts.py
+      - name: Generate synchronized import package for review
+        if: github.head_ref == 'refactor/security-hardening'
+        run: |
+          python3 scripts/build-import-package.py --output "$RUNNER_TEMP/Mandob_Neon_Import_Package.zip"
+          python3 - <<'PY'
+          import base64, os, pathlib, subprocess
+          path = pathlib.Path(os.environ["RUNNER_TEMP"]) / "Mandob_Neon_Import_Package.zip"
+          encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+          chunks = [encoded[i:i+4096] for i in range(0, len(encoded), 4096)]
+          sha = subprocess.check_output(["git", "hash-object", str(path)], text=True).strip()
+          print("MANDOB_ARCHIVE_BEGIN", len(chunks), sha)
+          for index, value in enumerate(chunks):
+              print("MANDOB_ARCHIVE_CHUNK", index, value)
+          print("MANDOB_ARCHIVE_END")
+          PY
   backend:
     runs-on: ubuntu-latest
     services:

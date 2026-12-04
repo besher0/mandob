@@ -1,10 +1,13 @@
 'use strict';
 const ExcelJS=require('exceljs');
+const yauzl=require('yauzl');
 const {createHash}=require('node:crypto');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const {prisma,HttpError,requireString}=require('./auth');
 
 const MAX_ROWS=200;
+const MAX_XLSX_EXPANDED_BYTES=20*1024*1024;
+const MAX_XLSX_ENTRIES=512;
 const normalize=name=>name.trim().replace(/\s+/g,' ').toLocaleLowerCase();
 function cellString(raw){
   if(raw===null||raw===undefined)return '';
@@ -28,14 +31,49 @@ function cleanRow(r){
   const city=r.city?requireString(r.city,'المدينة',120):null;
   return {row,name,areaName,specialty,grade,city};
 }
+// XLSX is a ZIP archive. Check the actual expanded bytes before ExcelJS
+// materializes XML, rather than trusting compressed size or row counts alone.
+async function validateXlsxArchive(buffer){
+  const zip=await yauzl.fromBufferPromise(buffer,{strictFileNames:true,validateEntrySizes:true});
+  try{
+    if(zip.entryCount>MAX_XLSX_ENTRIES)
+      throw new HttpError(400,'ملف Excel يحتوي عدداً كبيراً من الأجزاء');
+    const names=new Set();
+    let declared=0,expanded=0;
+    for await(const entry of zip.eachEntry()){
+      if(names.has(entry.fileName))throw new HttpError(400,'ملف Excel غير صالح');
+      names.add(entry.fileName);
+      if(!Number.isSafeInteger(entry.uncompressedSize)||entry.uncompressedSize<0||
+          entry.uncompressedSize>MAX_XLSX_EXPANDED_BYTES-declared)
+        throw new HttpError(400,'حجم ملف Excel بعد فك الضغط كبير جداً');
+      declared+=entry.uncompressedSize;
+      if(entry.fileName.endsWith('/')){
+        if(entry.uncompressedSize!==0)throw new HttpError(400,'ملف Excel غير صالح');
+        continue;
+      }
+      const stream=await zip.openReadStreamPromise(entry);
+      for await(const chunk of stream){
+        expanded+=chunk.length;
+        if(expanded>MAX_XLSX_EXPANDED_BYTES)
+          throw new HttpError(400,'حجم ملف Excel بعد فك الضغط كبير جداً');
+      }
+    }
+  }finally{zip.close();}
+}
 async function parseXlsx(buffer){
   if(!Buffer.isBuffer(buffer)||buffer.length===0||buffer.length>5*1024*1024)
     throw new HttpError(400,'ملف Excel غير صالح أو كبير جداً');
   const workbook=new ExcelJS.Workbook();
-  try{await workbook.xlsx.load(buffer)}catch(_err){throw new HttpError(400,'تعذر قراءة ملف XLSX');}
+  try{
+    await validateXlsxArchive(buffer);
+    await workbook.xlsx.load(buffer);
+  }catch(err){
+    if(err instanceof HttpError)throw err;
+    throw new HttpError(400,'تعذر قراءة ملف XLSX');
+  }
   const sheet=workbook.worksheets[0];
   if(!sheet)throw new HttpError(400,'ملف Excel لا يحتوي جدولاً');
-  const labels={};
+  const labels=Object.create(null);
   sheet.getRow(1).eachCell((cell,n)=>{
     labels[cellString(cell.value).toLowerCase().replace(/\s+/g,' ').trim()]=n;
   });

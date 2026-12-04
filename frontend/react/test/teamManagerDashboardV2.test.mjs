@@ -1,7 +1,8 @@
+import {readAppSource} from '../test-support/sourceInventory.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
+const app=readAppSource();
 const css=readFileSync(new URL('../src/team-manager-dashboard-v2.css',import.meta.url),'utf8');
 const start=app.indexOf('function TeamManagerHome(');
 const end=app.indexOf('\nfunction RepHome(',start);
@@ -80,7 +81,7 @@ test('dashboard rep drilldown retains original V2 detail hierarchy and operation
 
 test('manager annual leave breakdown is read from the authorized server response',()=>{
   const details=readFileSync(new URL('../src/ManagerRepDetailsV2.tsx',import.meta.url),'utf8');
-  const backend=readFileSync(new URL('../../../backend/src/routes.js',import.meta.url),'utf8');
+  const backend=readFileSync(new URL('../../../backend/src/routes/manager-analytics.js',import.meta.url),'utf8');
   assert.match(backend,/approvedAnnualLeaves/);
   assert.match(backend,/workingDaysWithin\(formatDate\(leave\.fromDate\)/);
   assert.match(backend,/remainingDays:Math\.max\(0,rep\.annualLeaveBalance-approvedDays\)/);

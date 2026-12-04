@@ -1,8 +1,9 @@
+import {readAppSource} from '../test-support/sourceInventory.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
-const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
+const app=readAppSource();
 const css=readFileSync(new URL('../src/company-violet-theme.css',import.meta.url),'utf8');
 const users=app.slice(app.indexOf('function Users('),app.indexOf('\nfunction ',app.indexOf('function Users(')+10));
 const access=app.slice(app.indexOf('function CompanyAccessPage('),app.indexOf('function CompanyAdminRoute('));
@@ -15,7 +16,10 @@ test('employee modal only renders its intended add/edit form',()=>{
   assert.match(users,/\{canCreate&&editing&&<Section title=/);
   assert.match(access,/initialEditId=\{editingId\} editorOnly=\{true\}/);
   assert.match(access,/className="company-embedded-v2 company-access-editor"/);
-  assert.match(access,/done=\{\(\)=>\{setEditorOpen\(false\);setEditingId\(null\);done\(\);\}\}/);
+  assert.match(access,/const closeEditor=\(\)=>\{setEditorOpen\(false\);setEditingId\(null\);\};/);
+  assert.match(access,/\{editorOpen&&!editingId&&<CompanyCreateUser/);
+  assert.match(access,/<CompanyEditRep key=\{editingId\}/);
+  assert.equal((access.match(/done=\{\(\)=>\{closeEditor\(\);done\(\);\}\}/g)||[]).length,3);
 });
 
 test('employee search has bounded rows, role and status filters',()=>{

@@ -285,13 +285,15 @@ try{
               throw Error('Company staff roles table, directory or filters missing');
             const add=page.locator('.company-access-page .company-page-actions button').first();
             await add.click();
-            await page.locator('.company-access-inline-editor').waitFor({state:'visible'});
-            if(await page.locator('.company-access-editor .table-wrap').count())
+            const editor=page.locator('dialog[open]:has(.company-v2-user-create)');
+            await editor.waitFor({state:'visible'});
+            if(await editor.locator('table,.table-wrap').count())
               throw Error('Duplicate user list appears inside the employee editor');
-            await page.locator('.company-access-inline-editor .card-heading button').click();
-            if(await page.locator('.company-access-inline-editor').count())
-              throw Error('Inline employee form did not close');
-            detailInteractions.push({role,section,viewport:viewportName,action:'staff inline editor'});
+            if(await editor.locator('form.company-v2-user-create').count()!==1)
+              throw Error('Employee create dialog did not render its intended form');
+            await editor.locator('.manager-v2-editor-head button').click();
+            await editor.waitFor({state:'hidden'});
+            detailInteractions.push({role,section,viewport:viewportName,action:'staff create dialog'});
           }
           if(role==='COMPANY_ADMIN'&&section==='settings'){
             if(await page.locator('#company-cycle-coverage').count()!==1||
@@ -313,7 +315,13 @@ try{
           if(role==='REP'&&viewportName==='mobile'){
             const nav=page.locator('.rep-bottom-nav button');
             const labels=await nav.allTextContents();
-            const icons=await page.locator('.rep-bottom-nav img.rep-nav-icon').count();
+            const icons=await nav.locator('.rep-nav-icon').evaluateAll((elements,names)=>
+              elements.filter((element,index)=>{
+                const style=getComputedStyle(element),box=element.getBoundingClientRect();
+                const expected='/icons/'+names[index]+'.svg';
+                return box.width>0&&box.height>0&&
+                  [style.maskImage,style.webkitMaskImage].some(mask=>mask?.includes(expected));
+              }).length,['home','analytics','reports','account']);
             const alertBell=page.locator('.rep-header-bell');
             const fab=page.locator('.rep-tour-fab');
             const navExpected=['الرئيسية','التحليل','التقارير','حسابي'];

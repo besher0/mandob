@@ -1,15 +1,17 @@
+import {readAppSource} from '../test-support/sourceInventory.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
-const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
+const app=readAppSource();
 const theme=readFileSync(new URL('../src/company-violet-theme.css',import.meta.url),'utf8');
+const idm=readFileSync(new URL('../src/idm-theme.css',import.meta.url),'utf8');
 const cycle=app.slice(app.indexOf('function CompanyCyclePage('),app.indexOf('function CompanySettingsPage('));
 const settings=app.slice(app.indexOf('function CompanySettingsPage('),app.indexOf('function CompanyAccessPage('));
 const access=app.slice(app.indexOf('function CompanyAccessPage('),app.indexOf('function CompanyAdminRoute('));
 
 test('company admin retains precisely three distinct page routes',()=>{
-  const routes=app.slice(app.indexOf('function CompanyAdminRoute('),app.indexOf('type RouteContext='));
+  const routes=app.slice(app.indexOf('function CompanyAdminRoute('),app.indexOf('function PageContent('));
   for(const route of ["cycles","settings","access"]) {
     assert.match(routes,new RegExp("case '"+route+"':"));
   }
@@ -50,21 +52,24 @@ test('company settings embeds specialty, product and stock transfer tabs, not se
   assert.match(settings,/tab==='products'&&<Products/);
   assert.match(settings,/tab==='stock'&&<SampleStockPanel role="COMPANY_ADMIN"/);
   const companyRoute=app.slice(app.indexOf('function CompanyAdminRoute('),
-    app.indexOf('type RouteContext='));
+    app.indexOf('function PageContent('));
   assert.doesNotMatch(companyRoute,/case 'catalog'/);
   assert.match(app,/تعديل الصنف/);
   assert.match(app,/stockQuantity/);
   assert.match(app,/مخزون عينات الفرق وتوزيعه على المندوبين/);
 });
 
-test('company roles are tabular and employee editing is inline with real existing APIs',()=>{
+test('company roles are tabular and employee editing uses the intended dialogs and existing APIs',()=>{
   assert.match(access,/company-access-roles-table/);
-  assert.match(access,/className="dashboard-card company-access-inline-editor"/);
-  assert.match(access,/id="company-access-editor"/);
+  assert.match(access,/<CompanyCreateUser refresh=\{refresh\} onClose=\{closeEditor\}/);
+  assert.match(access,/<CompanyEditRep key=\{editingId\} repId=\{editingId\}/);
+  assert.match(access,/variant="company-staff-editor-modal"/);
   assert.match(access,/company-access-table/);
   assert.match(access,/initialEditId=\{editingId\} editorOnly=\{true\}/);
-  assert.doesNotMatch(access,/<CompanyModal open=\{editorOpen\}/);
+  assert.match(access,/<CompanyModal open=\{editorOpen&&Boolean\(editingId\)/);
+  assert.match(app,/onSave=\{async payload=>\{await patch\('\/users\/'\+encodeURIComponent\(repId\),payload\);done\(\);\}\}/);
+  assert.match(app,/onSave=\{async payload=>\{await post\('\/users',payload\);done\(\);\}\}/);
   assert.doesNotMatch(access,/post\('\/company\/access\/roles'/);
-  assert.match(theme,/\.company-legacy-shell \.company-access-inline-editor/);
+  assert.match(idm,/\.company-legacy-shell \.company-staff-editor-modal/);
   assert.match(theme,/\.company-legacy-shell \.company-cycle-overview/);
 });

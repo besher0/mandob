@@ -50,7 +50,7 @@ const mechanisms=new Map([
 ]);
 
 test('all registered JSON mutation routes have an explicit audit mechanism',()=>{
-  const source=read('routes.js');
+  const source=require('./route-sources').readRouteSources();
   const matches=[...source.matchAll(/route\('(post|patch|put|delete)','(\/api\/[^']+)'/g)];
   const discovered=matches.map(x=>x[1].toUpperCase()+' '+x[2]);
   assert.deepEqual(discovered.slice().sort(),[...mechanisms.keys()].sort(),
@@ -72,12 +72,12 @@ test('all registered JSON mutation routes have an explicit audit mechanism',()=>
   // XLSX preview is intentionally read-only; final import is audited.
   const preview=source.indexOf("app.post('/api/doctors/import/preview'");
   assert.ok(preview>=0 && preview<source.indexOf("route('post','/api/doctors/import/commit'"));
-  assert.ok(source.includes("const {checkedPatch,checkedInput}=require('./request-validation')"));
+  assert.ok(source.includes("const {checkedPatch,checkedInput}=require('../request-validation')"));
 });
 
 test('every mutation delegation records an audit inside its write transaction',()=>{
   const serviceChecks={
-    'routes.js':['async function auditWrite(', 'prisma.$transaction(', 'tx.auditLog.create('],
+    'route-policy.js':['async function auditWrite(', 'prisma.$transaction(', 'tx.auditLog.create('],
     'visit-service.js':['async function submitVisit(', 'prisma.$transaction(', 'tx.auditLog.create('],
     'leave-service.js':['async function submitLeave(', 'async function reviewLeave(', 'prisma.$transaction(', 'tx.auditLog.create('],
     'doctor-import-service.js':['async function commitDoctors(', 'prisma.$transaction(', 'tx.auditLog.create('],

@@ -1,9 +1,10 @@
 import {Section,Notice,Empty} from '../../components/FormPrimitives';
-import type {Any} from '../../lib/legacyTypes';
 import {useData} from '../../lib/dataHooks';
 
-function Dashboard({refresh}:Any){
-  const {data,error}=useData('/dashboard',refresh);
+type DashboardCounts={reps:number;doctors:number;pharmacies:number;hospitals:number;visits:number;pendingLeaves:number};
+
+function Dashboard({refresh}:{refresh:number}){
+  const {data,error}=useData<DashboardCounts>('/dashboard',refresh);
   if(error)return <Notice kind="error">{error}</Notice>;
   if(!data)return <Empty text="جارٍ تحميل لوحة التحكم..."/>;
   const items=[['المندوبون',data.reps],['الأطباء',data.doctors],['الصيدليات',data.pharmacies],

@@ -1,11 +1,11 @@
 import {Navigate,Route,Routes} from 'react-router-dom';
 import {homePath,routePath} from '../routing.mjs';
-import type {Any} from '../lib/legacyTypes';
+import type {AuthenticatedRouteProps} from '../types/session';
 import {PageContent} from './PageContent';
 import {PageLayout} from './PageLayout';
 import {menus} from './menus';
 
-function AuthenticatedRoutes({user,revision,onLogout,onRefresh}:Any){
+function AuthenticatedRoutes({user,revision,onLogout,onRefresh}:AuthenticatedRouteProps){
   const allowed=menus[user.role]||[];
   return <Routes>
     <Route element={<PageLayout user={user} revision={revision} onLogout={onLogout} onRefresh={onRefresh}/> }>

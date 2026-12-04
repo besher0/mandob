@@ -1,7 +1,6 @@
 import {useOutletContext,useSearchParams} from 'react-router-dom';
 import {Empty} from '../components/FormPrimitives';
 import type {RouteContext} from '../types/session';
-import type {Any} from '../lib/legacyTypes';
 import {CompanySalesPage} from './SalesWorkspace';
 import {Dashboard} from '../features/dashboard/Dashboard';
 import {TeamManagerHome} from '../features/manager/TeamManagerHome';
@@ -34,7 +33,7 @@ import {Settings} from '../features/settings/Settings';
 import {AreaCoverage} from '../features/analytics/AreaCoverage';
 import {Companies} from '../features/companies/Companies';
 
-function PageContent({section}:Any){
+function PageContent({section}:{section:string}){
   const {user,revision,refresh,navigateTo,onLogout,companyGovernorate='all'}=useOutletContext<RouteContext>();
   const [params]=useSearchParams();
   if(user.role==='SALES_MANAGER')return section==='sales'?<CompanySalesPage refresh={revision} onSaved={refresh} managerMode/>:<Empty/>;

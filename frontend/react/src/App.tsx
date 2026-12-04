@@ -3,7 +3,6 @@ import {BrowserRouter,useLocation,useNavigate} from 'react-router-dom';
 import {Notice} from './components/FormPrimitives';
 import {homePath} from './routing.mjs';
 import type {SessionUser as User,SessionResponse} from './types/session';
-import type {Any} from './lib/legacyTypes';
 import {api,post} from './lib/appData';
 import {dataRequestCache} from './lib/dataHooks';
 import {Login} from './features/auth/Login';
@@ -37,7 +36,7 @@ function RoutedApp(){
   async function logout(){
     setShellError('');
     try{await post('/logout',{});dataRequestCache.clear();setUser(null);navigate('/login',{replace:true});}
-    catch(error:Any){setShellError('تعذر تسجيل الخروج. '+(error.message||''));}
+    catch(error:unknown){setShellError('تعذر تسجيل الخروج. '+(error instanceof Error?error.message:''));}
   }
   if(loading)return <div className="loading">جارٍ التحقق من الجلسة...</div>;
   if(!user)return <><Login onLogin={(next:User)=>{

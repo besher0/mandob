@@ -1,7 +1,7 @@
 import {Navigate} from 'react-router-dom';
 import {Empty} from '../../components/FormPrimitives';
 import {routePath} from '../../routing.mjs';
-import type {Any} from '../../lib/legacyTypes';
+import type {SectionRouteProps} from '../../types/session';
 import {CompanySalesPage} from '../../app/SalesWorkspace';
 import {CompanyAdminDashboard} from './CompanyDashboard';
 import {CompanyGovernoratesPage} from './CompanyGovernoratesPage';
@@ -13,7 +13,7 @@ import {CompanyCyclePage} from './CompanyCyclePage';
 import {CompanySettingsPage} from './CompanySettingsPage';
 import {CompanyAccessPage} from './CompanyAccessPage';
 
-function CompanyAdminRoute({section,revision,refresh,user,navigateTo,governorate}:Any){
+function CompanyAdminRoute({section,revision,refresh,user,navigateTo,governorate}:SectionRouteProps&{governorate?:string}){
   switch(section){
     case 'dashboard':return <CompanyAdminDashboard refresh={revision} user={user}
       navigate={navigateTo} governorate={governorate}/>;

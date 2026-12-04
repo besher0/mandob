@@ -6,16 +6,16 @@ import {api} from './appData';
 
 // One cache per authenticated SPA. Login/logout clear it; refresh versions
 // isolate older views, including after a manager switches teams.
-const dataRequestCache=createRequestCache<Any>(path=>api(path));
+const dataRequestCache=createRequestCache<unknown>(path=>api<unknown>(path));
 function cachedData(path:string,version:number|string){
   return dataRequestCache.get(path,version);
 }
 
-function useData(path:string|null,refresh:number|string=0){
+function useData<T=Any>(path:string|null,refresh:number|string=0){
   // Keep each response associated with the exact filter and refresh version
   // that requested it. A slow, older request must never populate a new view.
   const key=JSON.stringify([path,refresh]);
-  const [result,setResult]=useState<{key:string,data:Any,error:string}>({
+  const [result,setResult]=useState<{key:string,data:T|null,error:string}>({
     key:'',data:null,error:''
   });
   useEffect(()=>{
@@ -23,7 +23,7 @@ function useData(path:string|null,refresh:number|string=0){
     setResult({key,data:null,error:''});
     if(!path)return()=>{active=false};
     cachedData(path,refresh).then(data=>{
-      if(active)setResult({key,data,error:''});
+      if(active)setResult({key,data:data as T,error:''});
     }).catch((error:Error)=>{
       if(active)setResult({key,data:null,error:error.message});
     });
@@ -34,9 +34,9 @@ function useData(path:string|null,refresh:number|string=0){
 // The medical list endpoints cap each response at 500 records. Fetch the
 // complete authorized set before applying local grade/specialty filters, while
 // cancelling older searches so stale requests cannot replace a newer view.
-function useCompleteMedicalDirectory(path:string|null,refresh:number|string=0){
+function useCompleteMedicalDirectory<T=Any>(path:string|null,refresh:number|string=0){
   const key=JSON.stringify([path,refresh]);
-  const [result,setResult]=useState<{key:string,data:Any,error:string}>({
+  const [result,setResult]=useState<{key:string,data:T|null,error:string}>({
     key:'',data:null,error:''
   });
   useEffect(()=>{
@@ -45,7 +45,7 @@ function useCompleteMedicalDirectory(path:string|null,refresh:number|string=0){
     setResult({key,data:null,error:''});
     if(path){
       fetchAllMedicalPages(pagePath=>api(pagePath,{signal:controller.signal}),path)
-        .then(data=>{if(active)setResult({key,data,error:''});})
+        .then(data=>{if(active)setResult({key,data:data as T,error:''});})
         .catch((error:Error)=>{
           if(active&&!controller.signal.aborted)
             setResult({key,data:null,error:error.message});

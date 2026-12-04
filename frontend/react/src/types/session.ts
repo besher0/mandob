@@ -22,3 +22,14 @@ export interface RouteContext {
   onLogout:()=>void;
   companyGovernorate?:string;
 }
+
+export interface AuthenticatedRouteProps {
+  user:SessionUser;
+  revision:number;
+  onLogout:()=>void;
+  onRefresh:()=>void;
+}
+
+export type SectionRouteProps=Pick<RouteContext,'user'|'revision'|'refresh'|'navigateTo'>&{
+  section:string;
+};

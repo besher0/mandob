@@ -1,5 +1,5 @@
 import {Empty} from '../../components/FormPrimitives';
-import type {Any} from '../../lib/legacyTypes';
+import type {SectionRouteProps} from '../../types/session';
 import {LegacyManagerTeamPage} from './ManagerTeamPage';
 import {LegacyManagerTeamsPage} from './ManagerTeamsPage';
 import {LegacyManagerMedicalPage} from './ManagerMedicalPage';
@@ -10,7 +10,7 @@ import {LegacyManagerReportsPage} from './ManagerReportsPage';
 import {LegacyManagerAnalyticsPage} from './ManagerAnalyticsPage';
 import {LegacyManagerProductsPage,LegacyManagerSettingsPage} from './ManagerProductsSettings';
 
-function TeamManagerRoute({section,revision,refresh,user,navigateTo}:Any){
+function TeamManagerRoute({section,revision,refresh,user,navigateTo}:SectionRouteProps){
   switch(section){
     case 'users':return <LegacyManagerTeamPage refresh={revision} user={user} done={refresh}/>;
     case 'teams':return <LegacyManagerTeamsPage refresh={revision} done={refresh} navigateTo={navigateTo}/>;

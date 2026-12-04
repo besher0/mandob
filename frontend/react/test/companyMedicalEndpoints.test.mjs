@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
 const routes=readFileSync(new URL('../../../backend/src/routes.js',import.meta.url),'utf8');
 const view=app.slice(app.indexOf('function CompanyDataPage('),
-  app.indexOf('function companyEscape('));
+  app.indexOf('function companyPrintReport('));
 test('company medical tabs list every province by default and support multi-area doctors',()=>{
   assert.match(view,/governorate!=='all'\?governorate:'all'/);
   assert.match(view,/city==='all'\|\|companyCity\(area\)===city/);
@@ -37,7 +37,7 @@ test('company creation buttons work without selecting a province first',()=>{
 
 test('company lists medical records without waiting for the unrelated area request',()=>{
   const page=app.slice(app.indexOf('function CompanyDataPage('),
-    app.indexOf('function companyEscape('));
+    app.indexOf('function companyPrintReport('));
   assert.match(page,/currentMedicalData=tab==='doctors'/);
   assert.match(page,/medicalLoading=currentMedicalData===null/);
   assert.match(page,/directById\.get\(id\)/);

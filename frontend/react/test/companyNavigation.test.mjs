@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
 const css=readFileSync(new URL('../src/company-violet-theme.css',import.meta.url),'utf8');
-const menus=app.slice(app.indexOf('const menus:'),app.indexOf('function LegacyApp('));
+const menus=app.slice(app.indexOf('const menus:'));
 const companyMenu=menus.slice(menus.indexOf('COMPANY_ADMIN:['),menus.indexOf('TEAM_MANAGER:['));
 const keys=[...companyMenu.matchAll(/\['([^']+)','[^']+'\]/g)].map(match=>match[1]);
 test('company menu contains V2 navigation once, with no repeated medical tabs',()=>{

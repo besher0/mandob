@@ -16,6 +16,9 @@ import {requestLocationPermission} from './locationPermission.mjs';
 import {homePath,routePath} from './routing.mjs';
 import {reportRange} from './repReport.mjs';
 import {fetchAllMedicalPages} from './medicalPages.mjs';
+import {requestJson} from './utils/api.mjs';
+import {downloadFile} from './utils/downloadFile.mjs';
+import {escapeHtml} from './utils/escapeHtml.mjs';
 import {RefAnalysisHead,RefAnalysisKpis,RefDoctorAnalysisCard,RefDistribution,
   RefAreaAnalysisCard,RefProductAnalysisCard,RefCyclesTable,RefAnalysisEmpty}
   from './RepAnalysisV2Cards';
@@ -24,24 +27,8 @@ type User={id:string,name:string,role:string,companyId?:string,teamId?:string,us
 const labels:Record<string,string>={SUPER_ADMIN:'مدير النظام',COMPANY_ADMIN:'مدير الشركة',
   TEAM_MANAGER:'مدير الفريق',REP:'مندوب طبي',SALES_MANAGER:'مدير المبيعات'};
 const typeLabels:Record<string,string>={DOCTOR:'أطباء',PHARMACY:'صيدليات',HOSPITAL:'مشافي'};
-class ApiError extends Error {
-  status:number;
-  code?:string;
-  constructor(message:string,status=0,code?:string){super(message);this.name='ApiError';this.status=status;this.code=code;}
-}
 async function api(path:string,options:Any={}) {
-  let r:Response;
-  try{
-    r=await fetch('/api'+path,{credentials:'include',...options,
-      headers:{...(options.body?{'Content-Type':'application/json'}:{}),...options.headers}});
-  }catch(_error){
-    throw new ApiError('تعذر الاتصال بالخادم. تحقق من الشبكة ثم أعد المحاولة.');
-  }
-  const data=await r.json().catch(()=>({}));
-  if(!r.ok){
-    throw new ApiError(data.error||'تعذر تنفيذ الطلب',r.status,data.code);
-  }
-  return data;
+  return requestJson('/api'+path,options);
 }
 const post=(path:string,body:Any)=>api(path,{method:'POST',body:JSON.stringify(body)});
 const patch=(path:string,body:Any)=>api(path,{method:'PATCH',body:JSON.stringify(body)});
@@ -582,8 +569,6 @@ function RepProductAnalysis({refresh,navigate}:Any){
     if(!data)return;
     const popup=window.open('','_blank');
     if(!popup){window.alert('المتصفح منع نافذة التقرير. اسمح بالنوافذ المنبثقة ثم حاول مرة ثانية.');return;}
-    const escapeHtml=(value:Any)=>String(value??'').replace(/[&<>"']/g,(ch:string)=>
-      ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'} as Record<string,string>)[ch]);
     const rows=(data.items||[]).map((item:Any,index:number)=>'<tr><td>'+String(index+1)+
       '</td><td>'+escapeHtml(item.name)+'</td><td>'+escapeHtml(item.promotions)+'</td><td>'+
       escapeHtml(item.quantity)+'</td><td>'+escapeHtml(item.lastPromotedAt||'—')+'</td></tr>').join('');
@@ -809,8 +794,6 @@ function RepAnalysisDetail({refresh,user,navigate,kind}:Any){
   function saveAnalysisPdf(){
     const popup=window.open('','_blank');
     if(!popup){window.alert('المتصفح منع نافذة التقرير. اسمح بالنوافذ المنبثقة ثم حاول مرة ثانية.');return;}
-    const escapeHtml=(value:Any)=>String(value??'').replace(/[&<>"']/g,(ch:string)=>
-      ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'} as Record<string,string>)[ch]);
     const metricHtml=kpis.map((stat:Any)=>'<div class="metric"><b>'+
       escapeHtml(stat.value)+'</b><span>'+escapeHtml(stat.label)+'</span></div>').join('');
     const bodyRows=kind==='coverage'
@@ -914,8 +897,6 @@ function RepAnalysisDetail({refresh,user,navigate,kind}:Any){
 
 function printRepReport(popup:Window|null,report:Any,repName:string){
   if(!popup)throw Error('المتصفح منع نافذة الطباعة. اسمح بالنوافذ المنبثقة لهذا الموقع.');
-  const escapeHtml=(value:Any)=>String(value??'').replace(/[&<>"']/g,(ch:string)=>
-    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'} as Record<string,string>)[ch]);
   const typeName=(type:string)=>typeLabels[type]||type;
   const rows=Array.isArray(report.rows)?report.rows:[];
   const details=rows.map((item:Any,index:number)=>
@@ -1595,12 +1576,8 @@ function RepMedicalDirectory({kind,refresh,user,onBeginTour,navigate}:Any){
   const [page,setPage]=useState(0);
   const pageSize=50;
   useEffect(()=>{
-    try{
-      window.localStorage.setItem('mandob:tour-filters:'+user.id+':'+type,
-        JSON.stringify({grades,specialties:specialtiesSelected,
-          categories:categoriesSelected,unvisitedOnly}));
-      window.localStorage.setItem('mandob:directory-area:'+user.id+':'+type,areaId);
-    }catch{/* Private browsing may disable localStorage. */}
+    saveStoredTourFilters(user.id,type,{grades,specialties:specialtiesSelected,
+      categories:categoriesSelected,unvisitedOnly},areaId);
   },[user.id,type,grades,specialtiesSelected,categoriesSelected,unvisitedOnly,areaId]);
   useEffect(()=>setPage(0),[grades,specialtiesSelected,categoriesSelected,unvisitedOnly]);
   const {data:areas,error:areaError}=useData('/areas',refresh);
@@ -2959,16 +2936,7 @@ function LegacyManagerVisitsPage({refresh}:Any){
       const query=new URLSearchParams({from:from||initial.toISOString().slice(0,10),to:end});
       if(type)query.set('type',type);if(repId)query.set('repId',repId);
       if(areaId)query.set('areaId',areaId);if(search.trim())query.set('search',search.trim());
-      const response=await fetch('/api/reports/visits.xlsx?'+query.toString(),{
-        credentials:'include'});
-      if(!response.ok){
-        const err=await response.json().catch(()=>({}));
-        throw Error(err.error||'تعذر تصدير السجل');
-      }
-      const url=URL.createObjectURL(await response.blob());
-      const link=document.createElement('a');link.href=url;
-      link.download='idm-team-visits.xlsx';document.body.appendChild(link);
-      link.click();link.remove();URL.revokeObjectURL(url);
+      await downloadFile('/api/reports/visits.xlsx?'+query.toString(),'idm-team-visits.xlsx','تعذر تصدير السجل');
     }catch(error:Any){setExportError(error.message||'تعذر التنزيل');}
     finally{setBusy(false);}
   }
@@ -3129,17 +3097,7 @@ function LegacyManagerReportsPage({refresh,user}:Any){
     setExportBusy(true);setExportError('');
     try{
       const params=new URLSearchParams({from:exportFrom,to:exportTo});
-      const response=await fetch('/api/reports/visits.xlsx?'+params.toString(),{
-        credentials:'include'});
-      if(!response.ok){
-        const body=await response.json().catch(()=>({}));
-        throw Error(body.error||'تعذر تنزيل التقرير');
-      }
-      const url=URL.createObjectURL(await response.blob());
-      const link=document.createElement('a');
-      link.href=url;link.download='idm-team-unified-report.xlsx';
-      document.body.appendChild(link);link.click();link.remove();
-      URL.revokeObjectURL(url);
+      await downloadFile('/api/reports/visits.xlsx?'+params.toString(),'idm-team-unified-report.xlsx','تعذر تنزيل التقرير');
     }catch(err:Any){setExportError(err.message||'تعذر تنزيل التقرير');}
     finally{setExportBusy(false);}
   }
@@ -3273,13 +3231,7 @@ function LegacyManagerAnalyticsPage({refresh,user}:Any){
   async function exportExcel(){
     if(busy)return;setBusy(true);setDownloadError('');
     try{
-      const res=await fetch('/api/analytics/frequency.xlsx'+periodQuery,{
-        credentials:'include'});
-      if(!res.ok){const body=await res.json().catch(()=>({}));
-        throw Error(body.error||'تعذر تصدير التحليلات');}
-      const url=URL.createObjectURL(await res.blob()),a=document.createElement('a');
-      a.href=url;a.download='idm-team-analytics.xlsx';document.body.appendChild(a);
-      a.click();a.remove();URL.revokeObjectURL(url);
+      await downloadFile('/api/analytics/frequency.xlsx'+periodQuery,'idm-team-analytics.xlsx','تعذر تصدير التحليلات');
     }catch(e:Any){setDownloadError(e.message);}finally{setBusy(false);}
   }
   const errors=[frequencyError,coverageError,distributionError].filter(Boolean);
@@ -4576,12 +4528,8 @@ function CompanyDataPage({refresh,done,user,kind,governorate='all'}:Any){
     if(exportBusy)return;
     setExportBusy(true);setActionError('');
     try{
-      const response=await fetch('/api/reports/medical.xlsx?kind='+encodeURIComponent(tab)+
-        '&includeArchived=true',{credentials:'include'});
-      if(!response.ok){const body=await response.json().catch(()=>({}));
-        throw Error(body.error||'تعذر تصدير القائمة');}
-      const uri=URL.createObjectURL(await response.blob()),a=document.createElement('a');
-      a.href=uri;a.download='idm-'+tab+'.xlsx';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(uri);
+      await downloadFile('/api/reports/medical.xlsx?kind='+encodeURIComponent(tab)+
+        '&includeArchived=true','idm-'+tab+'.xlsx','تعذر تصدير القائمة');
     }catch(e:Any){setActionError(e.message);}finally{setExportBusy(false);}
   }
   return <div className="company-data-page company-data-legacy">
@@ -4714,21 +4662,16 @@ function CompanyDataPage({refresh,done,user,kind,governorate='all'}:Any){
   </div>;
 }
 
-function companyEscape(value:Any){
-  return String(value??'').replace(/[&<>"']/g,char=>({
-    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
-  } as Any)[char]);
-}
 function companyPrintReport(title:string,subtitle:string,content:string){
   const popup=window.open('','_blank');
   if(!popup)throw Error('المتصفح منع فتح نافذة الطباعة');
   popup.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>'+
-    companyEscape(title)+'</title><style>body{font-family:Arial,sans-serif;padding:28px;color:#17211f}'+
+    escapeHtml(title)+'</title><style>body{font-family:Arial,sans-serif;padding:28px;color:#17211f}'+
     'h1{font-size:22px;margin:0 0 6px}p{color:#596981}.summary{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}'+
     '.summary span{border:1px solid #e5eae8;border-radius:10px;padding:10px 14px}table{width:100%;border-collapse:collapse;margin-top:16px}'+
     'th,td{padding:9px;border-bottom:1px solid #e5eae8;text-align:right;font-size:12px}th{color:#596981;background:#f8faf9}'+
-    '@media print{button{display:none}}</style></head><body><h1>'+companyEscape(title)+'</h1><p>'+
-    companyEscape(subtitle)+'</p>'+content+'<script>window.onload=function(){window.print()}<\/script></body></html>');
+    '@media print{button{display:none}}</style></head><body><h1>'+escapeHtml(title)+'</h1><p>'+
+    escapeHtml(subtitle)+'</p>'+content+'<script>window.onload=function(){window.print()}<\/script></body></html>');
   popup.document.close();
 }
 
@@ -4791,17 +4734,17 @@ function CompanyReportsPage({refresh,user}:Any){
   ];
   function printReport(id:string){
     if(id==='coverage'){
-      const rows=coverageRows.map((row:Any)=>'<tr><td>'+companyEscape(row.teamName)+'</td><td>'+
-        companyEscape(row.areaName)+'</td><td>'+companyEscape(row.done)+' / '+companyEscape(row.target)+'</td><td>'+companyEscape(row.coverage)+'%</td></tr>').join('');
+      const rows=coverageRows.map((row:Any)=>'<tr><td>'+escapeHtml(row.teamName)+'</td><td>'+
+        escapeHtml(row.areaName)+'</td><td>'+escapeHtml(row.done)+' / '+escapeHtml(row.target)+'</td><td>'+escapeHtml(row.coverage)+'%</td></tr>').join('');
       companyPrintReport('تقرير التغطية',bounds.from+' — '+bounds.to,
         '<div class="summary"><span>التغطية: '+coveragePct+'%</span><span>المنجز: '+coverageDone+
         ' / '+coverageTarget+'</span></div><table><thead><tr><th>الفريق</th><th>المنطقة</th><th>المنجز / المطلوب</th><th>التغطية</th></tr></thead><tbody>'+rows+'</tbody></table>');
       return;
     }
     if(id==='visits'){
-      const rows=filteredVisits.map((row:Any)=>'<tr><td>'+companyEscape(row.date)+'</td><td>'+
-        companyEscape(row.repName)+'</td><td>'+companyEscape(row.teamName)+'</td><td>'+
-        companyEscape(typeLabels[row.type]||row.type)+'</td><td>'+companyEscape((row.targets||[]).join('، '))+
+      const rows=filteredVisits.map((row:Any)=>'<tr><td>'+escapeHtml(row.date)+'</td><td>'+
+        escapeHtml(row.repName)+'</td><td>'+escapeHtml(row.teamName)+'</td><td>'+
+        escapeHtml(typeLabels[row.type]||row.type)+'</td><td>'+escapeHtml((row.targets||[]).join('، '))+
         '</td></tr>').join('');
       companyPrintReport('تقرير الزيارات',bounds.from+' — '+bounds.to,
         '<div class="summary"><span>الجولات: '+filteredVisits.length+'</span><span>الجهات: '+visitTargets+
@@ -4816,7 +4759,7 @@ function CompanyReportsPage({refresh,user}:Any){
       }
       const rows=[...groups.values()].map((row:Any)=>{
         const pct=row.target?Math.min(100,Math.round(row.done/row.target*100)):0;
-        return '<tr><td>'+companyEscape(row.name)+'</td><td>'+row.done+' / '+row.target+'</td><td>'+pct+'%</td></tr>';
+        return '<tr><td>'+escapeHtml(row.name)+'</td><td>'+row.done+' / '+row.target+'</td><td>'+pct+'%</td></tr>';
       }).join('');
       companyPrintReport('تقرير أداء المندوبين',bounds.from+' — '+bounds.to,
         '<table><thead><tr><th>المندوب</th><th>المنجز / المطلوب</th><th>الإنجاز</th></tr></thead><tbody>'+rows+'</tbody></table>');
@@ -4824,8 +4767,8 @@ function CompanyReportsPage({refresh,user}:Any){
     }
     if(id==='teams'){
       const rows=(coverage?.teamTotals||[]).filter((row:Any)=>filteredTeamIds.has(row.teamId))
-        .map((row:Any)=>'<tr><td>'+companyEscape(row.teamName)+'</td><td>'+companyEscape(row.doctors)+'</td><td>'+
-          companyEscape(row.done)+' / '+companyEscape(row.target)+'</td><td>'+companyEscape(row.coverage)+'%</td></tr>').join('');
+        .map((row:Any)=>'<tr><td>'+escapeHtml(row.teamName)+'</td><td>'+escapeHtml(row.doctors)+'</td><td>'+
+          escapeHtml(row.done)+' / '+escapeHtml(row.target)+'</td><td>'+escapeHtml(row.coverage)+'%</td></tr>').join('');
       companyPrintReport('تقرير أداء الفرق',bounds.from+' — '+bounds.to,
         '<table><thead><tr><th>الفريق</th><th>الأطباء</th><th>المنجز / المطلوب</th><th>التغطية</th></tr></thead><tbody>'+rows+'</tbody></table>');
       return;
@@ -4837,7 +4780,7 @@ function CompanyReportsPage({refresh,user}:Any){
     }
     const rows=[...grouped.values()].map((row:Any)=>{
       const pct=row.target?Math.min(100,Math.round(row.done/row.target*100)):0;
-      return '<tr><td>'+companyEscape(row.name)+'</td><td>'+row.done+' / '+row.target+'</td><td>'+pct+'%</td></tr>';
+      return '<tr><td>'+escapeHtml(row.name)+'</td><td>'+row.done+' / '+row.target+'</td><td>'+pct+'%</td></tr>';
     }).join('');
     companyPrintReport('تقرير المناطق',bounds.from+' — '+bounds.to,
       '<table><thead><tr><th>المنطقة</th><th>المنجز / المطلوب</th><th>التغطية</th></tr></thead><tbody>'+rows+'</tbody></table>');
@@ -6031,6 +5974,12 @@ function isGpsError(error:Any){
   return error?.code==='GPS_INVALID'||error?.code===1||
     (error?.status===400&&/الموقع|إحداث|دقة|GPS/i.test(error?.message||''));
 }
+function saveStoredTourFilters(repId:string,type:string,filters:Any,areaId?:string){
+  try{
+    window.localStorage.setItem('mandob:tour-filters:'+repId+':'+type,JSON.stringify(filters));
+    if(areaId!==undefined)window.localStorage.setItem('mandob:directory-area:'+repId+':'+type,areaId);
+  }catch{/* Filters still work when local storage is unavailable. */}
+}
 function loadStoredTourFilters(repId:string,type:string){
   try{
     const raw=window.localStorage.getItem('mandob:tour-filters:'+repId+':'+type);
@@ -6068,13 +6017,8 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
   const mounted=useRef(true);
   const retryDraft=useRef<{signature:string,body:Any}|null>(null);
   useEffect(()=>{
-    try{
-      window.localStorage.setItem('mandob:tour-filters:'+user.id+':'+type,
-        JSON.stringify({grades:filterGrades,specialties:filterSpecialties,
-          categories:filterCategories,unvisitedOnly}));
-    }catch{
-      // Filters still work within this tour when local storage is unavailable.
-    }
+    saveStoredTourFilters(user.id,type,{grades:filterGrades,specialties:filterSpecialties,
+      categories:filterCategories,unvisitedOnly});
   },[user.id,type,filterGrades,filterSpecialties,filterCategories,unvisitedOnly]);
   useEffect(()=>{
     mounted.current=true;
@@ -6687,12 +6631,7 @@ function Frequency({refresh,user,done}:Any){
     if(busy)return;
     setBusy(true);setDownloadError('');
     try{
-      const res=await fetch('/api/analytics/frequency.xlsx',{credentials:'include'});
-      if(!res.ok){const d=await res.json().catch(()=>({}));
-        throw Error(d.error||'تعذر تصدير الإحصائيات');}
-      const uri=URL.createObjectURL(await res.blob());
-      const a=document.createElement('a');a.href=uri;a.download='idm-frequency.xlsx';
-      document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(uri);
+      await downloadFile('/api/analytics/frequency.xlsx','idm-frequency.xlsx','تعذر تصدير الإحصائيات');
     }catch(e:Any){setDownloadError(e.message);}finally{setBusy(false);}
   }
   if(error)return <Notice kind="error">{error}</Notice>;
@@ -7417,15 +7356,7 @@ function VisitReports({refresh}:Any){
     if(!valid||busy)return;
     setBusy(true);setDownloadError('');
     try{
-      const response=await fetch('/api/reports/visits.xlsx'+query,{credentials:'include'});
-      if(!response.ok){
-        const err=await response.json().catch(()=>({}));
-        throw Error(err.error||'فشل تصدير التقرير');
-      }
-      const url=URL.createObjectURL(await response.blob());
-      const link=document.createElement('a');
-      link.href=url;link.download='idm-visits-'+from+'-'+to+'.xlsx';
-      document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+      await downloadFile('/api/reports/visits.xlsx'+query,'idm-visits-'+from+'-'+to+'.xlsx','فشل تصدير التقرير');
     }catch(e:Any){setDownloadError(e.message);}finally{setBusy(false);}
   }
   return <Section title="تقارير الزيارات">
@@ -7514,16 +7445,8 @@ function Directory({kind,refresh,done,user,onBeginTour}:Any){
     if(exportBusy||!isMedical)return;
     setActionError('');setExportBusy(true);
     try{
-      const response=await fetch('/api/reports/medical.xlsx?kind='+encodeURIComponent(kind)+
-        '&includeArchived='+String(includeArchived),{credentials:'include'});
-      if(!response.ok){
-        const body=await response.json().catch(()=>({}));
-        throw Error(body.error||'تعذر تصدير القائمة');
-      }
-      const url=URL.createObjectURL(await response.blob());
-      const a=document.createElement('a');
-      a.href=url;a.download='idm-'+kind+'.xlsx';
-      document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+      await downloadFile('/api/reports/medical.xlsx?kind='+encodeURIComponent(kind)+
+        '&includeArchived='+String(includeArchived),'idm-'+kind+'.xlsx','تعذر تصدير القائمة');
     }catch(e:Any){setActionError(e.message||'تعذر التصدير');}
     finally{setExportBusy(false);}
   }
@@ -7769,86 +7692,3 @@ const menus:Record<string,Array<[string,string]>>={
     ['leaves','إجازاتي'],['frequency','إنجاز الزيارات'],
     ['area-coverage','تغطية المناطق']]
 };
-function LegacyApp(){
-  const [user,setUser]=useState<User|null>(null),[loading,setLoading]=useState(true),
-    [section,setSection]=useState('dashboard'),[revision,setRevision]=useState(0),
-    [tourEntryAreaId,setTourEntryAreaId]=useState<string|null>(null),
-    [tourEntryType,setTourEntryType]=useState<string|null>(null),
-    [shellError,setShellError]=useState('');
-  useEffect(()=>{api('/me').then(d=>setUser(d.user)).catch(()=>{}).finally(()=>setLoading(false));},[]);
-  useEffect(()=>{if(user)setSection(user.role==='SUPER_ADMIN'?'companies':'dashboard');},[user?.role]);
-  function refresh(){setRevision(v=>v+1);}
-  function navigate(key:string){
-    setTourEntryAreaId(null);setTourEntryType(null);
-    setSection(key);
-  }
-  function beginAreaTour(areaId:string){
-    setTourEntryAreaId(areaId);setTourEntryType('DOCTOR');
-    setSection('new-visit');
-  }
-  function beginMedicalTour(type:string){
-    setTourEntryAreaId(null);setTourEntryType(type);
-    setSection('new-visit');
-  }
-  async function logout(){
-    setShellError('');
-    try{
-      await post('/logout',{});
-      dataRequestCache.clear();
-      // Clear the UI only once the server has revoked the session.
-      setUser(null);
-    }catch(e:Any){
-      setShellError('تعذر تسجيل الخروج؛ جلسة المستخدم ربما ما زالت فعّالة. '+(e.message||''));
-    }
-  }
-  if(loading)return <div className="loading">جارٍ التحقق من الجلسة...</div>;
-  if(!user)return <Login onLogin={(u:User)=>{setUser(u);setShellError('')}}/>;
-  const m=menus[user.role]||[];
-  const title=m.find(x=>x[0]===section)?.[1]||'لوحة التحكم';
-  let contents:React.ReactNode=null;
-  switch(section){
-    case 'dashboard':contents=user.role==='REP'?
-      <RepHome refresh={revision} user={user} navigate={navigate}/>:
-      <Dashboard refresh={revision}/>;break;
-    case 'new-visit':contents=<NewVisit key={(tourEntryAreaId||'standalone')+':'+(tourEntryType||'unset')}
-      initialAreaId={tourEntryAreaId} initialType={tourEntryType}
-      refresh={revision} done={refresh} user={user}/>;break;
-    case 'visits':contents=<Records kind="visits" refresh={revision} user={user}/>;break;
-    case 'new-leave':contents=<NewLeave done={refresh}/>;break;
-    case 'leaves':contents=<Records kind="leaves" refresh={revision} user={user}/>;break;
-    case 'reports':contents=<><VisitReports refresh={revision}/>
-      <WeeklyVisits refresh={revision} user={user}/></>;break;
-    case 'frequency':contents=<Frequency refresh={revision} user={user} done={refresh}/>;break;
-    case 'area-coverage':contents=<AreaCoverage refresh={revision}/>;break;
-    case 'teams':contents=<Teams refresh={revision} done={refresh}/>;break;
-    case 'products':contents=<Products refresh={revision} done={refresh}/>;break;
-    case 'users':contents=<Users refresh={revision} done={refresh} canCreate={user.role==='COMPANY_ADMIN'}/>;break;
-    case 'settings':contents=<Settings refresh={revision} done={refresh}/>;break;
-    case 'companies':contents=<Companies refresh={revision} done={refresh}/>;break;
-    case 'areas':
-      contents=user.role==='REP'?
-        <RepAreas refresh={revision} user={user} onBeginAreaTour={beginAreaTour}/>:
-        <Directory key={section} kind={section} refresh={revision} done={refresh} user={user}/>;
-      break;
-    case 'doctors':case 'pharmacies':case 'hospitals':
-      contents=<Directory key={section} kind={section} refresh={revision} done={refresh}
-        user={user} onBeginTour={beginMedicalTour}/>;
-      break;
-    default:contents=<Empty/>;
-  }
-  return <div className="layout">
-    <aside className="sidebar"><div className="brand"><span className="brand-symbol">i</span>
-      <div><strong>idm</strong><small>Medical Representatives</small></div></div>
-      <div className="side-label">القائمة الرئيسية</div>
-      <nav>{m.map(([key,label])=><button key={key} type="button" className={section===key?'active':''}
-        onClick={()=>navigate(key)}>{label}</button>)}</nav>
-      <div className="side-footer"><strong>{user.name}</strong><small>{labels[user.role]}</small>
-        <button type="button" className="btn outline" onClick={logout}>تسجيل الخروج</button></div>
-    </aside>
-    <main className="main"><header className="topbar"><div><span className="eyebrow">إدارة المندوبين الطبيين</span>
-      <h1>{title}</h1></div><span className="avatar">{user.name.slice(0,1)}</span></header>
-      {shellError&&<Notice kind="error">{shellError}</Notice>}
-      <div className="page" key={section}>{contents}</div>
-    </main>
-  </div>;
-}

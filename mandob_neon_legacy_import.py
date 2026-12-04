@@ -541,15 +541,21 @@ def main():
         print("Warnings:", len(converter.warnings))
         if converter.credentials:
             secrets_path = out.with_suffix(".credentials.csv")
-            with secrets_path.open("w", encoding="utf-8-sig", newline="") as handle:
-                writer = csv.DictWriter(handle, fieldnames=["source_table", "old_id", "name", "role",
-                                                            "new_username", "temporary_password"])
-                writer.writeheader()
-                writer.writerows(converter.credentials)
+            # The temporary file is created with restrictive permissions before
+            # any credentials are written; atomically replace an earlier export.
+            temporary_path = None
             try:
-                os.chmod(secrets_path, 0o600)
-            except OSError:
-                pass
+                with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8-sig", newline="",
+                                                 dir=secrets_path.parent, delete=False) as handle:
+                    temporary_path = Path(handle.name)
+                    writer = csv.DictWriter(handle, fieldnames=["source_table", "old_id", "name", "role",
+                                                                "new_username", "temporary_password"])
+                    writer.writeheader()
+                    writer.writerows(converter.credentials)
+                os.replace(temporary_path, secrets_path)
+            finally:
+                if temporary_path is not None:
+                    temporary_path.unlink(missing_ok=True)
             print("SENSITIVE LOCAL FILE - never upload/commit/share:", secrets_path)
         print("NEXT: review report, back up Neon branch, then paste SQL into Neon SQL Editor.")
         if not converter.enable:

@@ -4792,7 +4792,7 @@ function CompanyReportsPage({refresh,user}:Any){
   function printReport(id:string){
     if(id==='coverage'){
       const rows=coverageRows.map((row:Any)=>'<tr><td>'+companyEscape(row.teamName)+'</td><td>'+
-        companyEscape(row.areaName)+'</td><td>'+row.done+' / '+row.target+'</td><td>'+row.coverage+'%</td></tr>').join('');
+        companyEscape(row.areaName)+'</td><td>'+companyEscape(row.done)+' / '+companyEscape(row.target)+'</td><td>'+companyEscape(row.coverage)+'%</td></tr>').join('');
       companyPrintReport('تقرير التغطية',bounds.from+' — '+bounds.to,
         '<div class="summary"><span>التغطية: '+coveragePct+'%</span><span>المنجز: '+coverageDone+
         ' / '+coverageTarget+'</span></div><table><thead><tr><th>الفريق</th><th>المنطقة</th><th>المنجز / المطلوب</th><th>التغطية</th></tr></thead><tbody>'+rows+'</tbody></table>');
@@ -4824,8 +4824,8 @@ function CompanyReportsPage({refresh,user}:Any){
     }
     if(id==='teams'){
       const rows=(coverage?.teamTotals||[]).filter((row:Any)=>filteredTeamIds.has(row.teamId))
-        .map((row:Any)=>'<tr><td>'+companyEscape(row.teamName)+'</td><td>'+row.doctors+'</td><td>'+
-          row.done+' / '+row.target+'</td><td>'+row.coverage+'%</td></tr>').join('');
+        .map((row:Any)=>'<tr><td>'+companyEscape(row.teamName)+'</td><td>'+companyEscape(row.doctors)+'</td><td>'+
+          companyEscape(row.done)+' / '+companyEscape(row.target)+'</td><td>'+companyEscape(row.coverage)+'%</td></tr>').join('');
       companyPrintReport('تقرير أداء الفرق',bounds.from+' — '+bounds.to,
         '<table><thead><tr><th>الفريق</th><th>الأطباء</th><th>المنجز / المطلوب</th><th>التغطية</th></tr></thead><tbody>'+rows+'</tbody></table>');
       return;

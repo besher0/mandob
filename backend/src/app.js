@@ -69,7 +69,11 @@ app.use((err,_req,res,_next)=>{
   if(['P2000','P2011','P2023'].includes(err.code))
     return res.status(400).json({error:'البيانات المرسلة غير صالحة'});
   const status=Number.isInteger(err.status) && err.status>=400 && err.status<=599?err.status:500;
-  if(status>=500)console.error('Unhandled API error:',err);
+  if(status>=500){
+    // Do not log raw exceptions: Prisma metadata and messages may contain private data.
+    const code=typeof err.code==='string'&&/^P[0-9]{4}$/.test(err.code)?err.code:'UNEXPECTED';
+    console.error('Unhandled API error:',{status,code});
+  }
   res.status(status).json({error:status<500?err.message:'حدث خطأ داخلي'});
 });
 module.exports={app};

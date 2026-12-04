@@ -15,7 +15,7 @@ test('shared API preserves credentials, JSON headers, and structured server erro
   const fetchMock=t.mock.method(globalThis,'fetch',async()=>new Response(JSON.stringify({ok:true}),{status:200}));
   assert.deepEqual(await requestJson('/api/example',{method:'POST',body:'{}'}),{ok:true});
   assert.equal(fetchMock.mock.calls[0].arguments[1].credentials,'include');
-  assert.equal(fetchMock.mock.calls[0].arguments[1].headers['Content-Type'],'application/json');
+  assert.equal(new Headers(fetchMock.mock.calls[0].arguments[1].headers).get('Content-Type'),'application/json');
   fetchMock.mock.mockImplementation(async()=>new Response(JSON.stringify({error:'denied',code:'GPS_INVALID'}),{status:400}));
   await assert.rejects(requestJson('/api/example'),error=>error instanceof ApiError&&error.status===400&&error.code==='GPS_INVALID'&&error.message==='denied');
 });
@@ -55,4 +55,28 @@ test('shared API rejects malformed successful JSON, but supports no-content resp
   assert.deepEqual(await requestJson('/api/example'),{});
   fetchMock.mock.mockImplementation(async()=>new Response('null',{status:503}));
   await assert.rejects(requestJson('/api/example'),error=>error instanceof ApiError&&error.status===503);
+});
+
+test('API supports all RequestInit header shapes without overwriting explicit content types',async t=>{
+  const fetchMock=t.mock.method(globalThis,'fetch',async()=>new Response('{}',{status:200}));
+  for(const headers of [
+    {'content-type':'application/octet-stream','X-Request-ID':'test'},
+    new Headers({'Content-Type':'application/octet-stream','X-Request-ID':'test'}),
+    [['content-type','application/octet-stream'],['X-Request-ID','test']]
+  ]){
+    await requestJson('/api/example',{method:'POST',body:new Uint8Array([1,2]),headers});
+    const options=fetchMock.mock.calls.at(-1).arguments[1];
+    assert.equal(options.headers.get('content-type'),'application/octet-stream');
+    assert.equal(options.headers.get('x-request-id'),'test');
+    assert.equal(options.credentials,'include');
+  }
+  const form=new FormData();
+  form.set('name','example');
+  await requestJson('/api/example',{method:'POST',body:form});
+  const options=fetchMock.mock.calls.at(-1).arguments[1];
+  assert.strictEqual(options.body,form);
+  assert.equal(options.headers.has('content-type'),false,
+    'The browser must set the multipart boundary');
+  await requestJson('/api/example',{method:'GET'});
+  assert.equal(fetchMock.mock.calls.at(-1).arguments[1].headers.has('content-type'),false);
 });

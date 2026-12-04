@@ -7,8 +7,13 @@ export class ApiError extends Error {
 export async function requestJson(url,options={},messages={}){
   let response;
   try{
-    response=await fetch(url,{credentials:'include',...options,
-      headers:{...(options.body?{'Content-Type':'application/json'}:{}),...options.headers}});
+    // RequestInit accepts Headers, tuple arrays and plain objects. Normalize
+    // case-insensitively so explicit binary content types are never overwritten.
+    const headers=new Headers(options.headers);
+    if(options.body&&!headers.has('content-type')&&
+      !(typeof FormData!=='undefined'&&options.body instanceof FormData))
+      headers.set('Content-Type','application/json');
+    response=await fetch(url,{credentials:'include',...options,headers});
   }catch{
     throw new ApiError(messages.networkError||'تعذر الاتصال بالخادم. تحقق من الشبكة ثم أعد المحاولة.');
   }

@@ -71,47 +71,6 @@ jobs:
       - run: npm audit --json
         if: success() || failure()
 
-  backend-patch-candidate:
-    if: github.head_ref == 'refactor/security-hardening'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    defaults:
-      run:
-        working-directory: backend
-    env:
-      DATABASE_URL: postgresql://mandob:test@localhost:5432/mandob_test?schema=public
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Resolve patched Effect 3.x within Prisma configuration
-        run: |
-          npm pkg set 'overrides.@prisma/config.effect=3.22.1'
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - name: Export candidate lockfiles for review
-        run: |
-          node <<'NODE'
-          const fs=require('node:fs');
-          const {execFileSync}=require('node:child_process');
-          for(const name of ['package.json','package-lock.json']){
-            const chunks=fs.readFileSync(name).toString('base64').match(/.{1,4096}/g);
-            const sha=execFileSync('git',['hash-object',name],{encoding:'utf8'}).trim();
-            console.log('MANDOB_LOCKFILE_BEGIN '+name+' '+chunks.length+' '+sha);
-            chunks.forEach((value,i)=>console.log('MANDOB_LOCKFILE_CHUNK '+name+' '+i+' '+value));
-            console.log('MANDOB_LOCKFILE_END '+name);
-          }
-          NODE
-      - run: npm ci --no-audit --no-fund
-      - run: npm ls effect deepmerge-ts uuid
-      - run: npx --no-install prisma validate
-      - run: npx --no-install prisma generate
-      - run: npm audit --json
-        if: success() || failure()
-
   visual-legacy:
     runs-on: ubuntu-latest
     defaults:

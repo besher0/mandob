@@ -16,12 +16,17 @@
   },
   "dependencies": {
     "@prisma/client": "6.19.3",
-    "express": "^5.2.1",
     "dotenv": "^16.4.7",
     "exceljs": "^4.4.0",
+    "express": "^5.2.1",
     "yauzl": "3.4.0"
   },
   "devDependencies": {
     "prisma": "6.19.3"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.1"
+    }
   }
 }

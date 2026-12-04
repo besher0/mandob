@@ -33,6 +33,7 @@ app.use('/api/leaves',express.json({limit:'3mb'}));
 app.use(express.json({limit:'128kb'}));
 const wrap=handler=>(req,res,next)=>Promise.resolve().then(()=>handler(req,res)).catch(next);
 app.get('/healthz',wrap(async(_req,res)=>{
+  res.setHeader('Cache-Control','no-store');
   await prisma.$queryRaw`SELECT 1`;
   res.json({status:'ok'});
 }));

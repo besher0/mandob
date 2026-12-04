@@ -50,7 +50,7 @@ const mechanisms=new Map([
 ]);
 
 test('all registered JSON mutation routes have an explicit audit mechanism',()=>{
-  const source=read('routes.js')+'\n'+read('report-routes.js');
+  const source=read('routes.js')+'\n'+read('report-routes.js')+'\n'+read('leave-routes.js');
   const matches=[...source.matchAll(/route\('(post|patch|put|delete)','(\/api\/[^']+)'/g)];
   const discovered=matches.map(x=>x[1].toUpperCase()+' '+x[2]);
   assert.deepEqual(discovered.slice().sort(),[...mechanisms.keys()].sort(),

@@ -1,12 +1,22 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {randomUUID}=require('node:crypto');
+const {randomUUID,randomBytes,createHash}=require('node:crypto');
+const {once}=require('node:events');
 const {performance}=require('node:perf_hooks');
 
 test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
   skip:process.env.RUN_PERF_TESTS!=='1',timeout:180000
 },async()=>{
+  // The HTTP load stage must never run against a production or remote DB.
+  if(process.env.RUN_LOAD_TESTS==='1'){
+    const db=new URL(process.env.DATABASE_URL||'');
+    assert.ok(['postgresql:','postgres:'].includes(db.protocol));
+    assert.ok(['localhost','127.0.0.1','[::1]'].includes(db.hostname),
+      'Load testing is restricted to loopback PostgreSQL');
+    assert.equal(db.pathname,'/mandob_test','Load testing requires mandob_test');
+    assert.notEqual(process.env.NODE_ENV,'production');
+  }
   const {prisma}=require('../src/auth');
   const {getFrequency}=require('../src/analytics-service');
   const seed=randomUUID().slice(0,10),stats={};
@@ -92,6 +102,63 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
     const frequency=await measure('frequencyMs',()=>getFrequency(admin));
     assert.equal(frequency.items.length,doctors.length);
     assert.equal(frequency.items.reduce((n,x)=>n+x.done,0),visits.length);
+    if(process.env.RUN_LOAD_TESTS==='1'){
+      // Reuse only this isolated synthetic admin; measure simultaneous
+      // authenticated read requests, not a claim about distinct real users.
+      const {app}=require('../src/app');
+      const token=randomBytes(32).toString('hex');
+      await prisma.authSession.create({data:{
+        tokenHash:createHash('sha256').update(token).digest('hex'),
+        userId:admin.id,expiresAt:new Date(Date.now()+10*60*1000)
+      }});
+      const server=app.listen(0,'127.0.0.1');
+      await once(server,'listening');
+      const base='http://127.0.0.1:'+server.address().port;
+      const endpoints=['/api/me','/api/visits?limit=20&offset=0',
+        '/api/leaves?limit=20&offset=0','/api/dashboard'];
+      async function request(index){
+        const path=endpoints[index%endpoints.length],started=performance.now();
+        try{
+          const response=await fetch(base+path,{
+            headers:{Cookie:'mandob_session='+token},signal:AbortSignal.timeout(30000)
+          });
+          const body=await response.json();
+          const valid=response.status===200&&(path==='/api/me'?body?.user?.id===admin.id:
+            path.startsWith('/api/visits')||path.startsWith('/api/leaves')?
+              Array.isArray(body)&&body.length===20:
+              typeof body?.visits==='number');
+          return {status:response.status,valid,ms:performance.now()-started};
+        }catch{
+          return {status:0,valid:false,ms:performance.now()-started};
+        }
+      }
+      try{
+        const warmup=await Promise.all(endpoints.map((_,index)=>request(index)));
+        assert.ok(warmup.every(row=>row.valid),'Authenticated warmup must succeed');
+        const stages=[];
+        for(const concurrency of [10,25,50,100]){
+          const started=performance.now();
+          const samples=await Promise.all(Array.from({length:concurrency},(_,index)=>request(index)));
+          const elapsed=performance.now()-started;
+          const durations=samples.map(row=>row.ms).sort((a,b)=>a-b);
+          const percentile=p=>Number(durations[Math.ceil(p*durations.length)-1].toFixed(1));
+          const statusCounts={};
+          for(const row of samples)statusCounts[row.status]=(statusCounts[row.status]||0)+1;
+          const failed=samples.filter(row=>!row.valid).length;
+          const stage={concurrency,requests:samples.length,failed,statusCounts,
+            p50Ms:percentile(.5),p95Ms:percentile(.95),p99Ms:percentile(.99),
+            requestsPerSecond:Number((samples.length*1000/elapsed).toFixed(1)),
+            rssMiB:Number((process.memoryUsage().rss/1048576).toFixed(1))};
+          stages.push(stage);
+          console.log('MANDOB_HTTP_LOAD '+JSON.stringify(stage));
+          assert.equal(failed,0,'Read burst returned errors at concurrency '+concurrency);
+        }
+        assert.equal(stages.length,4);
+      }finally{
+        await new Promise(resolve=>{server.close(resolve);server.closeAllConnections()});
+        await prisma.authSession.deleteMany({where:{userId:admin.id}});
+      }
+    }
     // Observational timings, not flaky time-based pass/fail assertions.
     console.log('MANDOB_PERF_SMOKE '+JSON.stringify({
       rows:{doctors:doctors.length,visits:visits.length,leaves:leaves.length},

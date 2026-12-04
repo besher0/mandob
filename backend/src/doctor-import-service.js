@@ -35,7 +35,7 @@ async function parseXlsx(buffer){
   try{await workbook.xlsx.load(buffer)}catch(_err){throw new HttpError(400,'تعذر قراءة ملف XLSX');}
   const sheet=workbook.worksheets[0];
   if(!sheet)throw new HttpError(400,'ملف Excel لا يحتوي جدولاً');
-  const labels={};
+  const labels=Object.create(null);
   sheet.getRow(1).eachCell((cell,n)=>{
     labels[cellString(cell.value).toLowerCase().replace(/\s+/g,' ').trim()]=n;
   });

@@ -59,6 +59,14 @@ test('PostgreSQL API isolation and GPS visits',{skip:process.env.RUN_DB_TESTS!==
     for(let attempt=0;attempt<5;attempt++)
       assert.equal((await call('/login','POST',{username:guessedName,password})).status,401);
     assert.equal((await call('/login','POST',{username:guessedName,password})).status,429);
+    const concurrentName='concurrent-'+seed;
+    const concurrentAttempts=await Promise.all(Array.from({length:10},()=>
+      call('/login','POST',{username:concurrentName,password})));
+    const concurrentStatuses=concurrentAttempts.map(result=>result.status);
+    assert.ok(concurrentStatuses.every(status=>status===401||status===429));
+    assert.ok(concurrentStatuses.filter(status=>status===401).length<=5,
+      'Parallel requests must not exceed the per-identity failure limit');
+    assert.ok(concurrentStatuses.includes(429),'Parallel requests should be throttled');
     assert.equal((await call('/login','POST',{username:rep.username,password:'wrong'})).status,401);
     const rl=await call('/login','POST',{username:rep.username,password});
     const al=await call('/login','POST',{username:admin.username,password});

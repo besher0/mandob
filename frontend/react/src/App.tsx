@@ -4876,7 +4876,7 @@ function CompanyReportsPage({refresh,user}:Any){
       title={extras==='submitted'?'تقارير المندوبين المرسلة':extras==='leaves'?'طلبات الإجازة':'الزيارات الأسبوعية'}
  onClose={()=>setExtras(null)} wide>
       <div className="company-embedded-v2">{extras==='submitted'?<SubmittedRepReports refresh={refresh}/>:
-        extras==='leaves'?<Records kind="leaves" refresh={refresh}/>:<WeeklyVisits refresh={refresh} user={user}/>}</div>
+        extras==='leaves'?<Records kind="leaves" refresh={refresh} user={user}/>:<WeeklyVisits refresh={refresh} user={user}/>}</div>
     </CompanyModal>
   </div>;
 }
@@ -5381,11 +5381,11 @@ function PageContent({section}:Any){
       done={refresh} onSaved={()=>navigateTo('visits')} user={user}/>;
     case 'visits':return user.role==='REP'?
       <RepVisitHistory refresh={revision} navigate={(key:string)=>navigateTo(key)}/>:
-      <Records kind="visits" refresh={revision}/>;
+      <Records kind="visits" refresh={revision} user={user}/>;
     case 'new-leave':return user.role==='REP'?
       <RepLeaves refresh={revision} onSaved={refresh}
         navigate={(key:string)=>navigateTo(key)}/>:<NewLeave done={refresh}/>;
-    case 'leaves':return <Records kind="leaves" refresh={revision}/>;
+    case 'leaves':return <Records kind="leaves" refresh={revision} user={user}/>;
     case 'reports':return user.role==='REP'?<RepReports refresh={revision} user={user}
       navigate={(key:string,query?:Record<string,string>)=>navigateTo(key,query)}/>:
       <><SubmittedRepReports refresh={revision}/><VisitReports refresh={revision}/>
@@ -5725,7 +5725,6 @@ function RoutedApp(){
   useEffect(()=>{
     api('/me').then(data=>setUser(data.user)).catch(()=>{}).finally(()=>setLoading(false));
   },[]);
-  useEffect(()=>{(window as Any).__mandobUser=user;},[user]);
   useEffect(()=>{
     if(!loading&&!user&&location.pathname!=='/login')navigate('/login',{replace:true});
   },[loading,user,location.pathname,navigate]);
@@ -5887,7 +5886,7 @@ function RepAreas({refresh,user,onBeginAreaTour,navigate}:Any){
   </div>;
 }
 
-function Records({kind,refresh}:Any){
+function Records({kind,refresh,user}:Any){
   const path=kind==='visits'?'/visits':'/leaves';
   const pageSize=50;
   const [data,setData]=useState<Any[]>([]);
@@ -5902,7 +5901,6 @@ function Records({kind,refresh}:Any){
   const [repFilter,setRepFilter]=useState('');
   const [actionError,setActionError]=useState(''),[actionOk,setActionOk]=useState('');
   const [selectedVisitId,setSelectedVisitId]=useState<string|null>(null);
-  const user=(window as Any).__mandobUser as User;
   const canReview=user?.role==='COMPANY_ADMIN'||user?.role==='TEAM_MANAGER';
   const {data:reps}=useData(canReview?'/users':null,refresh);
   const filters=new URLSearchParams();
@@ -7778,7 +7776,6 @@ function LegacyApp(){
     [tourEntryType,setTourEntryType]=useState<string|null>(null),
     [shellError,setShellError]=useState('');
   useEffect(()=>{api('/me').then(d=>setUser(d.user)).catch(()=>{}).finally(()=>setLoading(false));},[]);
-  useEffect(()=>{(window as Any).__mandobUser=user;},[user]);
   useEffect(()=>{if(user)setSection(user.role==='SUPER_ADMIN'?'companies':'dashboard');},[user?.role]);
   function refresh(){setRevision(v=>v+1);}
   function navigate(key:string){
@@ -7816,9 +7813,9 @@ function LegacyApp(){
     case 'new-visit':contents=<NewVisit key={(tourEntryAreaId||'standalone')+':'+(tourEntryType||'unset')}
       initialAreaId={tourEntryAreaId} initialType={tourEntryType}
       refresh={revision} done={refresh} user={user}/>;break;
-    case 'visits':contents=<Records kind="visits" refresh={revision}/>;break;
+    case 'visits':contents=<Records kind="visits" refresh={revision} user={user}/>;break;
     case 'new-leave':contents=<NewLeave done={refresh}/>;break;
-    case 'leaves':contents=<Records kind="leaves" refresh={revision}/>;break;
+    case 'leaves':contents=<Records kind="leaves" refresh={revision} user={user}/>;break;
     case 'reports':contents=<><VisitReports refresh={revision}/>
       <WeeklyVisits refresh={revision} user={user}/></>;break;
     case 'frequency':contents=<Frequency refresh={revision} user={user} done={refresh}/>;break;

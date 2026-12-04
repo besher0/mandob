@@ -313,7 +313,13 @@ try{
           if(role==='REP'&&viewportName==='mobile'){
             const nav=page.locator('.rep-bottom-nav button');
             const labels=await nav.allTextContents();
-            const icons=await page.locator('.rep-bottom-nav img.rep-nav-icon').count();
+            const icons=await nav.locator('.rep-nav-icon').evaluateAll((elements,names)=>
+              elements.filter((element,index)=>{
+                const style=getComputedStyle(element),box=element.getBoundingClientRect();
+                const expected='/icons/'+names[index]+'.svg';
+                return box.width>0&&box.height>0&&
+                  [style.maskImage,style.webkitMaskImage].some(mask=>mask?.includes(expected));
+              }).length,['home','analytics','reports','account']);
             const alertBell=page.locator('.rep-header-bell');
             const fab=page.locator('.rep-tour-fab');
             const navExpected=['الرئيسية','التحليل','التقارير','حسابي'];

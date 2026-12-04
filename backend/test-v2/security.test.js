@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {spawnSync}=require('node:child_process');
 const os=require('node:os');
 const path=require('node:path');
-const {hashPassword,verifyPassword,scope,validateLocation,asDate,safeInt,
+const {hashPassword,verifyPassword,verifyPasswordAsync,scope,validateLocation,asDate,safeInt,
   parseMaxGpsAccuracy}=require('../src/auth');
 
 const authPath=path.resolve(__dirname,'../src/auth.js');
@@ -23,6 +23,12 @@ test('passwords are salted and cannot be compared as plaintext',()=>{
   assert.notEqual(a,hashPassword('ChangeMeWith12Chars!'));
   assert.equal(verifyPassword('ChangeMeWith12Chars!',a),true);
   assert.equal(verifyPassword('invalid',a),false);
+});
+test('asynchronous password verification preserves the existing scrypt hash format',async()=>{
+  const encoded=hashPassword('ChangeMeWith12Chars!');
+  assert.equal(await verifyPasswordAsync('ChangeMeWith12Chars!',encoded),true);
+  assert.equal(await verifyPasswordAsync('invalid',encoded),false);
+  assert.equal(await verifyPasswordAsync('invalid','bad hash'),false);
 });
 test('role based filters are scoped to company and team',()=>{
   const rep={id:'r1',companyId:'c1',role:'REP',teamId:'t1'};

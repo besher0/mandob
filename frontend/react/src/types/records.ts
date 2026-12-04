@@ -16,6 +16,14 @@ export interface VisitHistoryRow {
   type:VisitType;visitDate:string;createdAt:string;note:string|null;
   location:VisitLocation;targets:VisitTarget[];products:VisitProduct[];
 }
+// The representative details endpoint also supplies this view, without the
+// history-only fields (repId, teamIdAtVisit, createdAt).
+export interface VisitDetails {
+  id:string;repName?:string;type:string;visitDate:string;note?:string|null;
+  targets:{id:string|null;name?:string;areaNameAtVisit?:string|null}[];
+  products?:VisitProduct[];
+  location?:Omit<VisitLocation,'capturedAt'>&{capturedAt?:string|null}|null;
+}
 export type LeaveStatus='PENDING'|'APPROVED'|'REJECTED';
 export type LeaveReviewStatus=Exclude<LeaveStatus,'PENDING'>;
 export interface LeaveHistoryRow {

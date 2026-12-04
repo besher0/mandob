@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {Notice,Empty} from '../../components/FormPrimitives';
 import EndLocationArea from '../../EndLocationArea';
 import {downloadFile} from '../../utils/downloadFile.mjs';
-import type {VisitHistoryRow,DirectoryOption,UserOption} from '../../types/records';
+import type {VisitHistoryRow,VisitDetails,DirectoryOption,UserOption} from '../../types/records';
 import {typeLabels} from '../../lib/appHelpers';
 import {api} from '../../lib/appData';
 import {today} from '../../lib/formValues';
@@ -10,7 +10,7 @@ import {useData} from '../../lib/dataHooks';
 import {ManagerLegacyHead} from './ManagerUi';
 import {useCloseOnEscape} from '../../hooks/useCloseOnEscape';
 
-function ManagerVisitDetailsModal({selected,onClose}:{selected:VisitHistoryRow|null;onClose:()=>void}){
+function ManagerVisitDetailsModal({selected,onClose}:{selected:VisitDetails|null;onClose:()=>void}){
   useCloseOnEscape(Boolean(selected),onClose);
   return selected&&<div className="modal-backdrop show manager-inline-modal"
       onMouseDown={e=>{if(e.currentTarget===e.target)onClose()}}>

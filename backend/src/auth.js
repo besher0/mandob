@@ -145,7 +145,8 @@ async function authenticate(req,res,next) {
   try {
     const token = readToken(req);
     const session = token ? await prisma.authSession.findUnique({where:{tokenHash:hashToken(token)},
-      include:{user:{include:{managedTeams:{select:{teamId:true}}}}}}) : null;
+      select:{tokenHash:true,expiresAt:true,activeManagerTeamId:true,
+        user:{omit:{passwordHash:true},include:{managedTeams:{select:{teamId:true}}}}}}) : null;
     if (!session || session.expiresAt <= new Date() || !session.user.active) throw new HttpError(401,'يجب تسجيل الدخول');
     if(session.user.role==='TEAM_MANAGER'){
       const ids=session.user.managedTeams.map(link=>link.teamId);

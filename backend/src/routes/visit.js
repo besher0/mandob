@@ -1,6 +1,6 @@
 'use strict';
 const {prisma,HttpError,requireRole,visitScope,asDate,requireString,safeInt}=require('../auth');
-const {submitVisit,listVisit,include:visitInclude}=require('../visit-service');
+const {submitVisit,listVisit,visitHistorySelect}=require('../visit-service');
 const {validId,requireCompany}=require('../route-helpers');
 const {checkedInput}=require('../request-validation');
 
@@ -43,7 +43,7 @@ function registerVisitRoutes(route){
     const visits=await prisma.visit.findMany({
       where,
       orderBy:[{visitDate:'desc'},{createdAt:'desc'},{id:'desc'}],
-      skip:offset,take,include:visitInclude
+      skip:offset,take,select:visitHistorySelect
     });
     res.json(visits.map(listVisit));
   });

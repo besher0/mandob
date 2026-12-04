@@ -67,6 +67,23 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
       orderBy:[{visitDate:'desc'},{createdAt:'desc'},{id:'desc'}],take:100
     }));
     assert.equal(history.length,100);
+    // Compare the old full relation load with the narrowed read projection on
+    // the same real synthetic rows, including the serialized public contract.
+    const {include:fullVisitInclude,visitHistorySelect,listVisit}=require('../src/visit-service');
+    const historyQuery={where:{companyId:company.id,teamIdAtVisit:team.id},
+      orderBy:[{visitDate:'desc'},{createdAt:'desc'},{id:'desc'}],take:100};
+    const fullHistory=await measure('fullVisitHistoryMs',()=>prisma.visit.findMany({
+      ...historyQuery,include:fullVisitInclude
+    }));
+    const selectedHistory=await measure('selectedVisitHistoryMs',()=>prisma.visit.findMany({
+      ...historyQuery,select:visitHistorySelect
+    }));
+    assert.deepEqual(selectedHistory.map(listVisit),fullHistory.map(listVisit));
+    console.log('MANDOB_VISIT_PROJECTION '+JSON.stringify({
+      rows:selectedHistory.length,
+      oldSerializedBytes:Buffer.byteLength(JSON.stringify(fullHistory)),
+      selectedSerializedBytes:Buffer.byteLength(JSON.stringify(selectedHistory))
+    }));
     // Inspect the actual PostgreSQL plan on synthetic fixture data only.
     // Report node types and timings, never SQL parameters or customer data.
     const explained=await prisma.$queryRaw`
@@ -110,6 +127,13 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
         tokenHash:createHash('sha256').update(token).digest('hex'),
         userId:admin.id,expiresAt:new Date(Date.now()+10*60*1000)
       }});
+      // Real authentication middleware must never put the password hash
+      // into request context; retain fresh per-request role/team validation.
+      const {authenticate}=require('../src/auth');
+      const requestContext={headers:{cookie:'mandob_session='+token}};
+      await new Promise((resolve,reject)=>authenticate(requestContext,{},error=>error?reject(error):resolve()));
+      assert.equal(requestContext.user.id,admin.id);
+      assert.equal(Object.hasOwn(requestContext.user,'passwordHash'),false);
       const server=app.listen(0,'127.0.0.1');
       await once(server,'listening');
       const base='http://127.0.0.1:'+server.address().port;

@@ -878,6 +878,14 @@ test('PostgreSQL API isolation and GPS visits',{skip:process.env.RUN_DB_TESTS!==
     const validPartial=await call('/settings','PATCH',{cycleStart:'2026-10-15'},al.cookie);
     assert.equal(validPartial.status,200,JSON.stringify(validPartial.data));
     assert.equal(validPartial.data.cycleEnd.slice(0,10),'2026-11-30');
+    // The following live-visit scenarios use body.visitDate, not the fixed
+    // dates above (which only test validation of partial settings updates).
+    const scenarioStart=new Date(body.visitDate+'T00:00:00Z');
+    scenarioStart.setUTCDate(scenarioStart.getUTCDate()-7);
+    const scenarioCycle=await call('/settings','PATCH',{
+      cycleStart:scenarioStart.toISOString().slice(0,10),cycleEnd:body.visitDate
+    },al.cookie);
+    assert.equal(scenarioCycle.status,200,JSON.stringify(scenarioCycle.data));
     // Global super admin provisions companies/admins; company staff cannot use these endpoints.
     const root=await prisma.user.create({data:{name:'Global admin',username:'root-'+seed,
       role:'SUPER_ADMIN',passwordHash:hashPassword(password)}});

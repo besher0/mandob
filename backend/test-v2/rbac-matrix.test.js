@@ -29,7 +29,7 @@ const matrix=[
   ['GET','/api/manager/reps/:id/detail','M'],
   ['GET','/api/manager/reps/:id/v2-targets','M'],
   ['GET','/api/manager/areas/:id/performance','M'],
-  ['GET','/api/manager/medical-stats','M'],
+  ['GET','/api/manager/medical-stats','AM'],
   ['GET','/api/manager/visit-distribution','M'],
   ['PATCH','/api/manager/medical/:kind/:id','M'],
   ['POST','/api/teams','A'],
@@ -217,6 +217,7 @@ test('v2 API route inventory and role/tenant authorization matrix',{
         .replace('/rep-reports/:id','/rep-reports/'+randomUUID())
         .replace('/reps/:repId','/reps/'+rep.id);
       if(result==='/api/weekly-visits-count')result+='?repId='+rep.id;
+      if(result==='/api/manager/medical-stats')result+='?kind=doctors&entityId='+doctor.id;
       return result;
     }
     let checks=0;
@@ -702,8 +703,16 @@ test('v2 API route inventory and role/tenant authorization matrix',{
       '&to=2026-11-20&areaId='+a1.id+'&type=DOCTOR&search=Manager',
       'GET',null,cookies.M);
     assert.equal(filteredExcel.status,200,JSON.stringify(filteredExcel.data));
+    // Company admins may read one entity, never the unbounded manager list.
     assert.equal((await call('/api/manager/medical-stats?kind=doctors',
-      'GET',null,cookies.A)).status,403);
+      'GET',null,cookies.A)).status,400);
+    const companyMedicalStats='/api/manager/medical-stats?kind=doctors&entityId=';
+    const companyDetail=await call(companyMedicalStats+doctor.id,'GET',null,cookies.A);
+    assert.equal(companyDetail.status,200);
+    assert.deepEqual(companyDetail.data.map(row=>row.id),[doctor.id]);
+    assert.equal((await call(companyMedicalStats+foreignDoctor.id,'GET',null,cookies.A)).status,404);
+    assert.equal((await call(companyMedicalStats+doctor.id,'GET',null,loginB.cookie)).status,404);
+    assert.equal((await call(companyMedicalStats+doctor.id,'GET',null,cookies.R)).status,403);
     assert.equal((await call('/api/manager/areas/'+managedAreaId+'/performance',
       'GET',null,loginB.cookie)).status,403);
 

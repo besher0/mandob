@@ -30,8 +30,9 @@ test('company creation buttons work without selecting a province first',()=>{
     assert.match(routes,new RegExp("route\\('post','/api/"+kind+"'"));
     assert.match(routes,new RegExp("route\\('get','/api/"+kind+"'"));
   }
-  assert.match(view,/body\.areaId=val\(fd,'areaId'\)/);
-  assert.match(view,/if\(!body\.areaId\)throw Error/);
+  assert.match(view,/cityAreas\.find\(\(item:Any\)=>item\.id===val\(fd,'areaId'\)\)/);
+  assert.match(view,/if\(!area\)throw Error/);
+  assert.match(view,/const body:Any=\{name:val\(fd,'name'\),areaId:area\.id\}/);
 });
 
 test('company lists medical records without waiting for the unrelated area request',()=>{

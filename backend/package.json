@@ -15,12 +15,13 @@
     "test": "node --test --test-concurrency=1 test-v2/*.test.js"
   },
   "dependencies": {
-    "@prisma/client": "6.19.0",
+    "@prisma/client": "6.19.3",
     "express": "^5.2.1",
     "dotenv": "^16.4.7",
-    "exceljs": "^4.4.0"
+    "exceljs": "^4.4.0",
+    "yauzl": "3.4.0"
   },
   "devDependencies": {
-    "prisma": "6.19.0"
+    "prisma": "6.19.3"
   }
 }

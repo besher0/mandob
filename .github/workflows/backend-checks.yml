@@ -4,6 +4,15 @@ on:
     branches: [main]
   pull_request:
 jobs:
+  import-artifact-guard:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check-import-artifacts.py
   backend:
     runs-on: ubuntu-latest
     services:

@@ -117,6 +117,7 @@ async function getFrequency(user,options={}) {
   const repToCurrentGroup=new Map();
   for(const group of groups.values())for(const id of group.repIds)repToCurrentGroup.set(id,group.key);
   const ids=reps.map(r=>r.id);
+  const repById=new Map(reps.map(r=>[r.id,r]));
   const teamIds=teams.map(t=>t.id);
   // REP sees the shared team target, but personal goals remain private to that rep.
   const personalVisibleIds=user.role==='REP'?[user.id]:ids;
@@ -129,13 +130,15 @@ async function getFrequency(user,options={}) {
       where:{companyId:c,cycleStart:start,cycleEnd:end,
         OR:[{scope:'TEAM',ownerId:{in:teamIds}},
             {scope:'REP',ownerId:{in:personalVisibleIds}}]},
+      select:{scope:true,ownerId:true,doctorId:true,target:true},
       take:5001
     }),
     prisma.doctor.findMany({where:{companyId:c},
-      include:{area:{select:{name:true}},
+      select:{id:true,name:true,active:true,grade:true,specialty:true,areaId:true,
+        area:{select:{name:true}},
         doctorAreas:{select:{areaId:true,area:{select:{name:true}}}}},take:5001}),
     teamIds.length?prisma.teamSpecialty.findMany({
-      where:{teamId:{in:teamIds}}}):Promise.resolve([])
+      where:{teamId:{in:teamIds}},select:{teamId:true,specialty:true}}):Promise.resolve([])
   ]);
   for(const row of areas)groups.get(repToCurrentGroup.get(row.repId))?.areaIds.add(row.areaId);
   if(goals.length>5000)throw new HttpError(413,'عدد الأهداف كبير جداً');
@@ -181,7 +184,7 @@ async function getFrequency(user,options={}) {
     for(const visitTarget of page){
       const groupKey=visitGroupKey(visitTarget.visit);
       if(!groups.has(groupKey)&&user.role==='COMPANY_ADMIN'&&groupKey.startsWith('rep:')){
-        const rep=reps.find(r=>'rep:'+r.id===groupKey);
+        const rep=repById.get(groupKey.slice(4));
         if(rep)groups.set(groupKey,{key:groupKey,teamId:null,teamName:'بدون فريق',
           repIds:[rep.id],areaIds:new Set(),representatives:[{id:rep.id,name:rep.name}],
           historicalDoctorIds:new Set()});
@@ -219,7 +222,6 @@ async function getFrequency(user,options={}) {
     }
   }
   const doctorById=new Map(doctors.map(d=>[d.id,d]));
-  const repById=new Map(reps.map(r=>[r.id,r]));
   const personalItems=[];
   for(const goal of individualGoals){
     const doctor=doctorById.get(goal.doctorId),rep=repById.get(goal.ownerId);

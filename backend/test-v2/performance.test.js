@@ -58,6 +58,25 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
       orderBy:[{visitDate:'desc'},{createdAt:'desc'},{id:'desc'}],take:100
     }));
     assert.equal(history.length,100);
+    // Inspect the actual PostgreSQL plan on synthetic fixture data only.
+    // Report node types and timings, never SQL parameters or customer data.
+    const explained=await prisma.$queryRaw`
+      EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+      SELECT "id" FROM "Visit"
+      WHERE "companyId"=${company.id} AND "teamIdAtVisit"=${team.id}
+      ORDER BY "visitDate" DESC,"createdAt" DESC,"id" DESC LIMIT 100
+    `;
+    const planDocument=explained[0]['QUERY PLAN'];
+    const plan=(typeof planDocument==='string'?JSON.parse(planDocument):planDocument)[0];
+    const nodeTypes=[];
+    function collect(node){
+      nodeTypes.push(node['Node Type']);
+      for(const child of node.Plans||[])collect(child);
+    }
+    collect(plan.Plan);
+    console.log('MANDOB_EXPLAIN '+JSON.stringify({query:'visit-history',nodeTypes,
+      executionMs:plan['Execution Time'],actualRows:plan.Plan['Actual Rows']}));
+    assert.equal(plan.Plan['Actual Rows'],100);
     const leaveHistory=await measure('leaveHistoryMs',()=>prisma.leaveRequest.findMany({
       where:{companyId:company.id,repId:rep.id},
       orderBy:[{createdAt:'desc'},{id:'desc'}],take:200

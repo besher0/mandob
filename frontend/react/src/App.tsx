@@ -19,19 +19,20 @@ import {fetchAllMedicalPages} from './medicalPages.mjs';
 import {requestJson} from './utils/api.mjs';
 import {downloadFile} from './utils/downloadFile.mjs';
 import {escapeHtml} from './utils/escapeHtml.mjs';
+import {createRequestCache} from './utils/requestCache.mjs';
+import type {SessionUser as User,SessionResponse,RouteContext} from './types/session';
 import {RefAnalysisHead,RefAnalysisKpis,RefDoctorAnalysisCard,RefDistribution,
   RefAreaAnalysisCard,RefProductAnalysisCard,RefCyclesTable,RefAnalysisEmpty}
   from './RepAnalysisV2Cards';
 type Any=any;
-type User={id:string,name:string,role:string,companyId?:string,teamId?:string,username:string};
 const labels:Record<string,string>={SUPER_ADMIN:'مدير النظام',COMPANY_ADMIN:'مدير الشركة',
   TEAM_MANAGER:'مدير الفريق',REP:'مندوب طبي',SALES_MANAGER:'مدير المبيعات'};
 const typeLabels:Record<string,string>={DOCTOR:'أطباء',PHARMACY:'صيدليات',HOSPITAL:'مشافي'};
-async function api(path:string,options:Any={}) {
-  return requestJson('/api'+path,options);
+async function api<T=Any>(path:string,options:RequestInit={}):Promise<T> {
+  return requestJson('/api'+path,options) as Promise<T>;
 }
-const post=(path:string,body:Any)=>api(path,{method:'POST',body:JSON.stringify(body)});
-const patch=(path:string,body:Any)=>api(path,{method:'PATCH',body:JSON.stringify(body)});
+const post=<T=Any,>(path:string,body:unknown)=>api<T>(path,{method:'POST',body:JSON.stringify(body)});
+const patch=<T=Any,>(path:string,body:unknown)=>api<T>(path,{method:'PATCH',body:JSON.stringify(body)});
 const val=(fd:FormData,k:string)=>String(fd.get(k)||'').trim();
 // A date input needs YYYY-MM-DD independent of browser locale formatting.
 const today=()=>{
@@ -103,22 +104,11 @@ function Form({children,onSave}:Any){
       {busy?'جارٍ الحفظ...':'حفظ التغييرات'}</button></form>;
 }
 
-type CacheEntry={expiresAt:number,promise:Promise<Any>};
-const dataRequestCache=new Map<string,CacheEntry>();
+// One cache per authenticated SPA. Login/logout clear it; refresh versions
+// isolate older views, including after a manager switches teams.
+const dataRequestCache=createRequestCache<Any>(path=>api(path));
 function cachedData(path:string,version:number|string){
-  const key=JSON.stringify([path,version]),now=Date.now();
-  const current=dataRequestCache.get(key);
-  if(current&&current.expiresAt>now)return current.promise;
-  const promise=api(path).catch(error=>{
-    if(dataRequestCache.get(key)?.promise===promise)dataRequestCache.delete(key);
-    throw error;
-  });
-  dataRequestCache.set(key,{expiresAt:now+20000,promise});
-  if(dataRequestCache.size>100){
-    const oldest=dataRequestCache.keys().next().value;
-    if(oldest!==undefined)dataRequestCache.delete(oldest);
-  }
-  return promise;
+  return dataRequestCache.get(path,version);
 }
 
 function useData(path:string|null,refresh:number|string=0){
@@ -171,7 +161,7 @@ function Login({onLogin}:Any){
   async function submit(e:React.FormEvent<HTMLFormElement>){
     e.preventDefault();setBusy(true);setError('');
     const fd=new FormData(e.currentTarget);
-    try{const d=await post('/login',{username:val(fd,'username'),password:val(fd,'password')});dataRequestCache.clear();onLogin(d.user);}
+    try{const d=await post<SessionResponse>('/login',{username:val(fd,'username'),password:val(fd,'password')});dataRequestCache.clear();onLogin(d.user);}
     catch(e:Any){setError(e.message);}finally{setBusy(false);}
   }
   return <div className="login-wrap"><div className="login-card">
@@ -5282,7 +5272,6 @@ function CompanyAdminRoute({section,revision,refresh,user,navigateTo,governorate
   }
 }
 
-type RouteContext={user:User,revision:number,refresh:()=>void,navigateTo:(key:string,query?:Record<string,string|undefined>)=>void,onLogout:()=>void,companyGovernorate?:string};
 
 function PageContent({section}:Any){
   const {user,revision,refresh,navigateTo,onLogout,companyGovernorate='all'}=useOutletContext<RouteContext>();
@@ -5668,7 +5657,7 @@ function RoutedApp(){
   useEffect(()=>{
     let active=true;
     const controller=new AbortController();
-    api('/me',{signal:controller.signal})
+    api<SessionResponse>('/me',{signal:controller.signal})
       .then(data=>{
         if(!active)return;
         if(!data?.user)throw new Error('استجابة الجلسة غير صالحة');

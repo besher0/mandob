@@ -1,0 +1,107 @@
+'use strict';
+const {Prisma}=require('@prisma/client');
+const {prisma,HttpError,requireRole,companyId,asDate,safeInt}=require('./auth');
+const {validId,formatDate}=require('./route-helpers');
+const {checkedInput}=require('./request-validation');
+const {canReadSubmittedReport,calculateRepReport}=require('./rep-report-service');
+const {visitReport,exportVisitsXlsx}=require('./report-service');
+
+function registerReportRoutes(route,auditWrite){
+  route('get','/api/rep-report',async(req,res)=>{
+    res.json(await calculateRepReport(req.user,req.query,req.query?.details==='true'));
+  });
+  route('post','/api/rep-reports',async(req,res)=>{
+    requireRole(req.user,['REP']);
+    checkedInput(req.body,['from','to']);
+    const snapshot=await calculateRepReport(req.user,req.body,true);
+    const saved=await auditWrite(req.user,'SUBMIT','REP_REPORT',row=>row.id,tx=>
+      tx.repReportSubmission.create({data:{
+        companyId:companyId(req.user),repId:req.user.id,
+        teamIdAtSubmission:req.user.teamId||null,
+        fromDate:asDate(snapshot.from),toDate:asDate(snapshot.to),snapshot
+      }}));
+    res.status(201).json({id:saved.id,createdAt:saved.createdAt});
+  });
+  route('get','/api/rep-reports',async(req,res)=>{
+    requireRole(req.user,['REP','TEAM_MANAGER','COMPANY_ADMIN']);
+    const where={companyId:companyId(req.user)};
+    if(req.user.role==='REP')where.repId=req.user.id;
+    if(req.user.role==='TEAM_MANAGER')
+      where.teamIdAtSubmission=req.user.teamId||'__UNASSIGNED__';
+
+    // Preserve the old array response for existing company/manager screens.
+    // The REP history opts in to a stable keyset cursor (createdAt,id) so
+    // newly submitted reports cannot shift pages and skip/duplicate rows.
+    const paginated=req.query.paginated==='true';
+    if(req.query.paginated!==undefined&&!paginated)
+      throw new HttpError(400,'صيغة تصفح التقارير غير صحيحة');
+    if(!paginated&&(req.query.cursor!==undefined||req.query.limit!==undefined))
+      throw new HttpError(400,'حدد نمط التصفح للانتقال بين صفحات التقارير');
+    const limit=paginated?safeInt(req.query.limit??50,'limit',1,50):50;
+    let anchor=null;
+    if(req.query.cursor!==undefined){
+      const id=validId(req.query.cursor);
+      anchor=await prisma.repReportSubmission.findFirst({
+        where:{...where,id},select:{id:true,createdAt:true}
+      });
+      if(!anchor)throw new HttpError(404,'مؤشر التقرير غير موجود ضمن صلاحياتك');
+    }
+    const scopedWhere=anchor?{...where,OR:[
+      {createdAt:{lt:anchor.createdAt}},
+      {createdAt:anchor.createdAt,id:{lt:anchor.id}}
+    ]}:where;
+    const found=await prisma.repReportSubmission.findMany({
+      where:scopedWhere,orderBy:[{createdAt:'desc'},{id:'desc'}],
+      take:paginated?limit+1:50,
+      select:{id:true,fromDate:true,toDate:true,createdAt:true,
+        rep:{select:{name:true}},teamIdAtSubmission:true}
+    });
+    const more=paginated&&found.length>limit;
+    const submissions=more?found.slice(0,limit):found;
+    // The persisted snapshot may contain thousands of visit rows. Read only
+    // two numeric JSON fields for the cards, never the entire snapshot.
+    const totals=submissions.length?await prisma.$queryRaw`
+      SELECT "id",
+        COALESCE((snapshot->>'totalTargets')::integer,0) AS "totalTargets",
+        COALESCE((snapshot->>'tours')::integer,0) AS "tours"
+      FROM "RepReportSubmission"
+      WHERE "id" IN (${Prisma.join(submissions.map(row=>row.id))})
+        AND "companyId" = ${companyId(req.user)}
+    `:[];
+    const totalsById=new Map(totals.map(row=>[row.id,row]));
+    const items=submissions.map(row=>({
+      id:row.id,from:formatDate(row.fromDate),to:formatDate(row.toDate),
+      createdAt:row.createdAt,repName:row.rep.name,
+      teamIdAtSubmission:row.teamIdAtSubmission,
+      totalTargets:totalsById.get(row.id)?.totalTargets??0,
+      tours:totalsById.get(row.id)?.tours??0
+    }));
+    res.json(paginated?{items,nextCursor:more?submissions.at(-1).id:null}:items);
+  });
+  route('get','/api/rep-reports/:id',async(req,res)=>{
+    requireRole(req.user,['REP','TEAM_MANAGER','COMPANY_ADMIN']);
+    const id=validId(req.params.id);
+    const submitted=await prisma.repReportSubmission.findFirst({
+      where:{id,companyId:companyId(req.user)},
+      include:{rep:{select:{name:true}}}
+    });
+    if(!canReadSubmittedReport(req.user,submitted))
+      throw new HttpError(404,'التقرير غير موجود');
+    res.json({id:submitted.id,createdAt:submitted.createdAt,
+      repName:submitted.rep.name,snapshot:submitted.snapshot});
+  });
+
+  route('get','/api/reports/visits',async(req,res)=>{
+    res.json(await visitReport(req.user,req.query));
+  });
+  route('get','/api/reports/visits.xlsx',async(req,res)=>{
+    const report=await visitReport(req.user,req.query);
+    const data=await exportVisitsXlsx(report);
+    res.setHeader('Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition',
+      'attachment; filename="mandob-visits-'+report.from+'-to-'+report.to+'.xlsx"');
+    res.send(Buffer.from(data));
+  });
+}
+module.exports={registerReportRoutes};

@@ -109,7 +109,8 @@ test('v2 API route inventory and role/tenant authorization matrix',{
   const routes=fs.readFileSync(path.join(__dirname,'../src/routes.js'),'utf8');
   const stockRoutes=fs.readFileSync(path.join(__dirname,'../src/sample-stock-service.js'),'utf8');
   const analyticsRoutes=fs.readFileSync(path.join(__dirname,'../src/analytics-routes.js'),'utf8');
-  const registered=new Set([...(routes+'\n'+stockRoutes+'\n'+analyticsRoutes).matchAll(/route\('(get|post|patch|put|delete)','(\/api\/[^']+)'/g)]
+  const reportRoutes=fs.readFileSync(path.join(__dirname,'../src/report-routes.js'),'utf8');
+  const registered=new Set([...(routes+'\n'+stockRoutes+'\n'+analyticsRoutes+'\n'+reportRoutes).matchAll(/route\('(get|post|patch|put|delete)','(\/api\/[^']+)'/g)]
     .map(match=>match[1].toUpperCase()+' '+match[2]));
   for(const kind of ['doctors','pharmacies','hospitals'])
     registered.add('PATCH /api/'+kind+'/:id');

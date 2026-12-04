@@ -10,7 +10,10 @@ const {registerAnalyticsRoutes}=require('./analytics-routes');
 const {UUID,validId,formatDate}=require('./route-helpers');
 const {cycleBounds,storeDoctorGoal}=require('./doctor-goal-service');
 const {workingDaysWithin}=require('./domain');
-const {visitReport,exportVisitsXlsx,medicalDirectoryExport}=require('./report-service');
+const {medicalDirectoryExport}=require('./report-service');
+const {registerReportRoutes}=require('./report-routes');
+const {canReadSubmittedReport,calculateRepReport}=require('./rep-report-service');
+const {teamRepCriteria,repFilter,entityFilter,doctorFilter,scopedDoctorFilter,managerCanSeeRep}=require('./medical-scope');
 const {previewDoctors,commitDoctors}=require('./doctor-import-service');
 const {doctorTargetWhere}=require('./doctor-access');
 const {medicalSpecialtyOptions}=require('./medical-specialties');
@@ -51,50 +54,6 @@ async function auditWrite(user,action,entity,entityId,work,options){
     return value;
   },options);
 }
-function teamRepCriteria(user){
-  return {companyId:companyId(user),role:'REP',teamId:user.teamId||'__UNASSIGNED__'};
-}
-function repFilter(user) {
-  const c=companyId(user);
-  if(user.role==='REP')return {companyId:c,id:user.id};
-  if(user.role==='TEAM_MANAGER')return teamRepCriteria(user);
-  return {companyId:c,role:'REP'};
-}
-function entityFilter(user) {
-  const companyIdValue=companyId(user);
-  if(user.role==='REP')return {companyId:companyIdValue,area:{repAreas:{some:{repId:user.id}}}};
-  if(user.role==='TEAM_MANAGER')return {companyId:companyIdValue,area:{repAreas:{some:{rep:teamRepCriteria(user)}}}};
-  return {companyId:companyIdValue};
-}
-// Reuse the same doctor-area visibility for lists and dashboard counts.
-function doctorFilter(user){
-  const c=companyId(user),where={companyId:c};
-  const repScope=user.role==='REP'?{repId:user.id}:
-    user.role==='TEAM_MANAGER'?{rep:teamRepCriteria(user)}:null;
-  if(repScope)where.OR=[
-    {area:{repAreas:{some:repScope}}},
-    {doctorAreas:{some:{area:{repAreas:{some:repScope}}}}}
-  ];
-  return where;
-}
-// A REP must see the same eligible doctors in the directory, dashboards and
-// reports as the visit transaction permits. Area-only filtering is insufficient:
-// the TEAM/CUSTOM specialty policy is enforced by doctorTargetWhere.
-async function scopedDoctorFilter(user){
-  if(user.role!=='REP')return doctorFilter(user);
-  const c=companyId(user);
-  const rep=await prisma.user.findFirst({
-    where:{id:user.id,companyId:c,role:'REP',active:true},
-    include:{repSpecialties:true,team:{include:{specialties:true}}}
-  });
-  return doctorTargetWhere(rep,c)||{companyId:c,id:{in:[]}};
-}
-function managerCanSeeRep(user,rep) {
-  if(rep.companyId!==user.companyId||rep.role!=='REP')return false;
-  if(user.role==='REP')return rep.id===user.id;
-  if(user.role==='TEAM_MANAGER')return Boolean(user.teamId)&&rep.teamId===user.teamId;
-  return user.role==='COMPANY_ADMIN';
-}
 function normalizedStringList(items,max=40) {
   if(!Array.isArray(items)||items.length>max)throw new HttpError(400,'قائمة غير صحيحة');
   return [...new Set(items.map(x=>requireString(x,'name',120)))];
@@ -118,85 +77,6 @@ function parseRepOptions(payload,role,teamId){
   if(teamId&&products?.length)
     throw new HttpError(400,'منتجات المندوب المخصصة مسموحة فقط بدون فريق');
   return {mode,specialties,products};
-}
-
-function canReadSubmittedReport(user,report){
-  if(!user||!report||report.companyId!==user.companyId)return false;
-  if(user.role==='REP')return report.repId===user.id;
-  if(user.role==='COMPANY_ADMIN')return true;
-  if(user.role==='TEAM_MANAGER')return Boolean(user.teamId)&&
-    report.teamIdAtSubmission===user.teamId;
-  return false;
-}
-// Values are always calculated on the server from saved visits and targets.
-// Only the detailed snapshot is persisted/sent; summary preview stays lightweight.
-async function calculateRepReport(user,query,includeRows=false){
-  requireRole(user,['REP']);
-  const from=asDate(query?.from),to=asDate(query?.to);
-  if(from>to)throw new HttpError(400,'تاريخ نهاية التقرير قبل تاريخ البداية');
-  const spanDays=Math.round((to.getTime()-from.getTime())/86400000)+1;
-  if(spanDays>366)throw new HttpError(400,'الفترة المحددة للتقرير أطول من سنة');
-  const c=companyId(user),where={companyId:c,repId:user.id,
-    visitDate:{gte:from,lte:to}};
-  const types=['DOCTOR','PHARMACY','HOSPITAL'];
-  const [doctorWhere,tours, ...rest]=await Promise.all([
-    scopedDoctorFilter(user),
-    prisma.visit.count({where}),
-    ...types.map(type=>prisma.visitTarget.count({where:{visit:{...where,type}}})),
-    prisma.companySettings.findUnique({where:{companyId:c}}),
-    includeRows?prisma.visit.findMany({
-      where,orderBy:[{visitDate:'asc'},{createdAt:'asc'},{id:'asc'}],
-      take:5001,select:{id:true,type:true,visitDate:true,note:true,
-        targets:{select:{doctor:{select:{name:true}},pharmacy:{select:{name:true}},
-          hospital:{select:{name:true}},areaAtVisit:{select:{name:true}}}}}
-    }):Promise.resolve(null)
-  ]);
-  const counts=rest.slice(0,3),settings=rest[3],visits=rest[4];
-  if(visits&&visits.length>5000)
-    throw new HttpError(413,'عدد الجولات في التقرير كبير، اختر فترة أقصر');
-  const activeWeekdays=new Set(Array.isArray(settings?.workingDays)?
-    settings.workingDays:[0,1,2,3,4,6]);
-  let workingDays=0;
-  for(let day=new Date(from);day<=to;day.setUTCDate(day.getUTCDate()+1)){
-    if(activeWeekdays.has(day.getUTCDay()))workingDays++;
-  }
-  const totalTargets=counts.reduce((sum,count)=>sum+count,0);
-  // The original report preview shows current-cycle coverage, independent of
-  // the selected reporting date window. Use the same per-rep, weighted target
-  // calculation as the representative workspace, not the team's quota.
-  const {start:cycleStart,end:cycleEnd}=cycleBounds(settings);
-  const doctors=await prisma.doctor.findMany({where:{...doctorWhere,active:true},
-    select:{id:true,grade:true}});
-  const ids=doctors.map(doctor=>doctor.id);
-  const [personalGoals,doctorCounts]=ids.length?await Promise.all([
-    prisma.doctorVisitGoal.findMany({where:{companyId:c,scope:'REP',ownerId:user.id,
-      cycleStart,cycleEnd,doctorId:{in:ids}},select:{doctorId:true,target:true}}),
-    prisma.visitTarget.groupBy({by:['doctorId'],where:{doctorId:{in:ids},
-      visit:{companyId:c,repId:user.id,type:'DOCTOR',
-        visitDate:{gte:cycleStart,lte:cycleEnd}}},_count:{_all:true}})
-  ]):[[],[]];
-  const goalsById=new Map(personalGoals.map(goal=>[goal.doctorId,goal.target]));
-  const countsById=new Map(doctorCounts.map(row=>[row.doctorId,row._count._all]));
-  const goalFor=doctor=>goalsById.get(doctor.id)??
-    (doctor.grade==='A'?(settings?.frequencyA??4):
-      doctor.grade==='B'?(settings?.frequencyB??2):(settings?.frequencyC??1));
-  const expected=doctors.reduce((n,doctor)=>n+goalFor(doctor),0);
-  const achieved=doctors.reduce((n,doctor)=>
-    n+Math.min(goalFor(doctor),countsById.get(doctor.id)||0),0);
-  const cycleCoverage=expected?Math.round(achieved/expected*100):0;
-  const result={from:formatDate(from),to:formatDate(to),tours,cycleCoverage,
-    byType:Object.fromEntries(types.map((type,i)=>[type,counts[i]])),
-    totalTargets,workingDays,
-    averagePerWorkingDay:workingDays?Math.round(totalTargets/workingDays*10)/10:null};
-  if(!includeRows)return result;
-  return {...result,rows:visits.map(visit=>({
-    id:visit.id,date:formatDate(visit.visitDate),type:visit.type,
-    note:visit.note||null,
-    targets:visit.targets.map(target=>({
-      name:target.doctor?.name||target.pharmacy?.name||target.hospital?.name||'—',
-      area:target.areaAtVisit?.name||'منطقة غير مسجلة'
-    }))
-  }))};
 }
 
 function registerRoutes(app,wrap) {
@@ -2149,102 +2029,8 @@ function registerRoutes(app,wrap) {
   });
   // Dedicated report preview, detail and persisted submissions. The client
   // cannot supply or modify calculated report totals.
-  route('get','/api/rep-report',async(req,res)=>{
-    res.json(await calculateRepReport(req.user,req.query,req.query?.details==='true'));
-  });
-  route('post','/api/rep-reports',async(req,res)=>{
-    requireRole(req.user,['REP']);
-    checkedInput(req.body,['from','to']);
-    const snapshot=await calculateRepReport(req.user,req.body,true);
-    const saved=await auditWrite(req.user,'SUBMIT','REP_REPORT',row=>row.id,tx=>
-      tx.repReportSubmission.create({data:{
-        companyId:companyId(req.user),repId:req.user.id,
-        teamIdAtSubmission:req.user.teamId||null,
-        fromDate:asDate(snapshot.from),toDate:asDate(snapshot.to),snapshot
-      }}));
-    res.status(201).json({id:saved.id,createdAt:saved.createdAt});
-  });
-  route('get','/api/rep-reports',async(req,res)=>{
-    requireRole(req.user,['REP','TEAM_MANAGER','COMPANY_ADMIN']);
-    const where={companyId:companyId(req.user)};
-    if(req.user.role==='REP')where.repId=req.user.id;
-    if(req.user.role==='TEAM_MANAGER')
-      where.teamIdAtSubmission=req.user.teamId||'__UNASSIGNED__';
+  registerReportRoutes(route,auditWrite);
 
-    // Preserve the old array response for existing company/manager screens.
-    // The REP history opts in to a stable keyset cursor (createdAt,id) so
-    // newly submitted reports cannot shift pages and skip/duplicate rows.
-    const paginated=req.query.paginated==='true';
-    if(req.query.paginated!==undefined&&!paginated)
-      throw new HttpError(400,'صيغة تصفح التقارير غير صحيحة');
-    if(!paginated&&(req.query.cursor!==undefined||req.query.limit!==undefined))
-      throw new HttpError(400,'حدد نمط التصفح للانتقال بين صفحات التقارير');
-    const limit=paginated?safeInt(req.query.limit??50,'limit',1,50):50;
-    let anchor=null;
-    if(req.query.cursor!==undefined){
-      const id=validId(req.query.cursor);
-      anchor=await prisma.repReportSubmission.findFirst({
-        where:{...where,id},select:{id:true,createdAt:true}
-      });
-      if(!anchor)throw new HttpError(404,'مؤشر التقرير غير موجود ضمن صلاحياتك');
-    }
-    const scopedWhere=anchor?{...where,OR:[
-      {createdAt:{lt:anchor.createdAt}},
-      {createdAt:anchor.createdAt,id:{lt:anchor.id}}
-    ]}:where;
-    const found=await prisma.repReportSubmission.findMany({
-      where:scopedWhere,orderBy:[{createdAt:'desc'},{id:'desc'}],
-      take:paginated?limit+1:50,
-      select:{id:true,fromDate:true,toDate:true,createdAt:true,
-        rep:{select:{name:true}},teamIdAtSubmission:true}
-    });
-    const more=paginated&&found.length>limit;
-    const submissions=more?found.slice(0,limit):found;
-    // The persisted snapshot may contain thousands of visit rows. Read only
-    // two numeric JSON fields for the cards, never the entire snapshot.
-    const totals=submissions.length?await prisma.$queryRaw`
-      SELECT "id",
-        COALESCE((snapshot->>'totalTargets')::integer,0) AS "totalTargets",
-        COALESCE((snapshot->>'tours')::integer,0) AS "tours"
-      FROM "RepReportSubmission"
-      WHERE "id" IN (${Prisma.join(submissions.map(row=>row.id))})
-        AND "companyId" = ${companyId(req.user)}
-    `:[];
-    const totalsById=new Map(totals.map(row=>[row.id,row]));
-    const items=submissions.map(row=>({
-      id:row.id,from:formatDate(row.fromDate),to:formatDate(row.toDate),
-      createdAt:row.createdAt,repName:row.rep.name,
-      teamIdAtSubmission:row.teamIdAtSubmission,
-      totalTargets:totalsById.get(row.id)?.totalTargets??0,
-      tours:totalsById.get(row.id)?.tours??0
-    }));
-    res.json(paginated?{items,nextCursor:more?submissions.at(-1).id:null}:items);
-  });
-  route('get','/api/rep-reports/:id',async(req,res)=>{
-    requireRole(req.user,['REP','TEAM_MANAGER','COMPANY_ADMIN']);
-    const id=validId(req.params.id);
-    const submitted=await prisma.repReportSubmission.findFirst({
-      where:{id,companyId:companyId(req.user)},
-      include:{rep:{select:{name:true}}}
-    });
-    if(!canReadSubmittedReport(req.user,submitted))
-      throw new HttpError(404,'التقرير غير موجود');
-    res.json({id:submitted.id,createdAt:submitted.createdAt,
-      repName:submitted.rep.name,snapshot:submitted.snapshot});
-  });
-
-  route('get','/api/reports/visits',async(req,res)=>{
-    res.json(await visitReport(req.user,req.query));
-  });
-  route('get','/api/reports/visits.xlsx',async(req,res)=>{
-    const report=await visitReport(req.user,req.query);
-    const data=await exportVisitsXlsx(report);
-    res.setHeader('Content-Type',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition',
-      'attachment; filename="mandob-visits-'+report.from+'-to-'+report.to+'.xlsx"');
-    res.send(Buffer.from(data));
-  });
   route('get','/api/visits',async(req,res)=>{
     requireCompany(req);
     const take=safeInt(req.query.limit??100,'limit',1,200);

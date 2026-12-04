@@ -106,12 +106,9 @@ const matrix=[
 test('v2 API route inventory and role/tenant authorization matrix',{
   skip:process.env.RUN_DB_TESTS!=='1',timeout:180000
 },async()=>{
-  const routes=fs.readFileSync(path.join(__dirname,'../src/routes.js'),'utf8');
+  const {readRouteSources}=require('./route-sources');
   const stockRoutes=fs.readFileSync(path.join(__dirname,'../src/sample-stock-service.js'),'utf8');
-  const analyticsRoutes=fs.readFileSync(path.join(__dirname,'../src/analytics-routes.js'),'utf8');
-  const reportRoutes=fs.readFileSync(path.join(__dirname,'../src/report-routes.js'),'utf8');
-  const leaveRoutes=fs.readFileSync(path.join(__dirname,'../src/leave-routes.js'),'utf8');
-  const registered=new Set([...(routes+'\n'+stockRoutes+'\n'+analyticsRoutes+'\n'+reportRoutes+'\n'+leaveRoutes).matchAll(/route\('(get|post|patch|put|delete)','(\/api\/[^']+)'/g)]
+  const registered=new Set([...(readRouteSources()+'\n'+stockRoutes).matchAll(/route\('(get|post|patch|put|delete)','(\/api\/[^']+)'/g)]
     .map(match=>match[1].toUpperCase()+' '+match[2]));
   for(const kind of ['doctors','pharmacies','hospitals'])
     registered.add('PATCH /api/'+kind+'/:id');

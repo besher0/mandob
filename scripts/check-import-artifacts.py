@@ -61,9 +61,9 @@ def main():
             print(f"Import archive source members: {len(names)}")
             print(f"Import archive unexpected or duplicate members: {unexpected}")
             print(f"Import archive source members differing from current tracked files: {mismatches}")
-            failures += unexpected
-            # Differences are reported rather than silently deleting or rebuilding
-            # an existing historical source package.
+            missing = len(ALLOWED - names)
+            print(f"Import archive missing source members: {missing}")
+            failures += unexpected + mismatches + missing
     return int(bool(failures))
 
 

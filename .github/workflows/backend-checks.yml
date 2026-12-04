@@ -71,6 +71,70 @@ jobs:
       - run: npm audit --json
         if: success() || failure()
 
+  dependency-candidate:
+    if: github.head_ref == 'refactor/security-hardening'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        directory: [backend, frontend/react]
+    defaults:
+      run:
+        working-directory: ${{ matrix.directory }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve compatible package versions
+        run: |
+          node <<'NODE'
+          const fs=require('node:fs');
+          const {execFileSync}=require('node:child_process');
+          function latest(spec){
+            const data=JSON.parse(execFileSync('npm',['view',spec,'version','--json'],{encoding:'utf8'}));
+            const versions=(Array.isArray(data)?data:[data]).filter(v=>/^\d+\.\d+\.\d+$/.test(v));
+            versions.sort((a,b)=>{
+              const x=a.split('.').map(Number),y=b.split('.').map(Number);
+              return x[0]-y[0]||x[1]-y[1]||x[2]-y[2];
+            });
+            if(!versions.length)throw Error('No stable version found for '+spec);
+            return versions.at(-1);
+          }
+          const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
+          if(pkg.dependencies['@prisma/client']){
+            const version=latest('prisma@6');
+            execFileSync('npm',['view','@prisma/client@'+version,'version'],{stdio:'inherit'});
+            pkg.dependencies['@prisma/client']=version;
+            pkg.devDependencies.prisma=version;
+            pkg.dependencies.yauzl=latest('yauzl@3');
+          }else{
+            pkg.dependencies['react-router-dom']='^'+latest('react-router-dom@7');
+            pkg.devDependencies['@types/react']='^'+latest('@types/react@18');
+          }
+          fs.writeFileSync('package.json',JSON.stringify(pkg,null,2)+'\n');
+          console.log(JSON.stringify({dependencies:pkg.dependencies,devDependencies:pkg.devDependencies}));
+          NODE
+      - run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Export candidate manifests and lockfiles for review
+        run: |
+          node <<'NODE'
+          const fs=require('node:fs');
+          const {execFileSync}=require('node:child_process');
+          for(const name of ['package.json','package-lock.json']){
+            const chunks=fs.readFileSync(name).toString('base64').match(/.{1,4096}/g);
+            const sha=execFileSync('git',['hash-object',name],{encoding:'utf8'}).trim();
+            console.log('MANDOB_LOCKFILE_BEGIN '+name+' '+chunks.length+' '+sha);
+            chunks.forEach((value,i)=>console.log('MANDOB_LOCKFILE_CHUNK '+name+' '+i+' '+value));
+            console.log('MANDOB_LOCKFILE_END '+name);
+          }
+          NODE
+      - run: npm ci --no-audit --no-fund
+      - run: npm audit --json
+        if: success() || failure()
+
   visual-legacy:
     runs-on: ubuntu-latest
     defaults:

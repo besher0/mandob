@@ -17,6 +17,14 @@ function sameVisit(existing, requested) {
   if(requested.areaByTarget!==undefined &&
      existing.targets.some(t=>requested.areaByTarget?.[t.doctorId||t.pharmacyId||t.hospitalId]!==t.areaIdAtVisit))
     return false;
+  const hasTargetSamples=existing.targets.some(t=>t.samples!=null);
+  if(hasTargetSamples!==(requested.samplesByTarget!==undefined))return false;
+  if(hasTargetSamples){
+    const canonical=items=>JSON.stringify(items.map(x=>[x.productId,x.quantity]).sort((a,b)=>a[0].localeCompare(b[0])));
+    if(existing.targets.some(t=>!Array.isArray(t.samples)||
+      !Array.isArray(requested.samplesByTarget[t.doctorId||t.pharmacyId||t.hospitalId])||
+      canonical(t.samples)!==canonical(requested.samplesByTarget[t.doctorId||t.pharmacyId||t.hospitalId])))return false;
+  }
   if(requested.products!==undefined){
     const saved=(existing.products||[]).map(link=>[link.productId,link.quantity])
       .sort((a,b)=>String(a[0]).localeCompare(String(b[0])));

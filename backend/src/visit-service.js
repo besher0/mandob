@@ -23,7 +23,8 @@ function listVisit(v){return {
   targets:v.targets.map(t=>({
     id:t.doctorId||t.pharmacyId||t.hospitalId,
     name:t.doctor?.name||t.pharmacy?.name||t.hospital?.name,
-    areaIdAtVisit:t.areaIdAtVisit,areaNameAtVisit:t.areaAtVisit?.name||null
+    areaIdAtVisit:t.areaIdAtVisit,areaNameAtVisit:t.areaAtVisit?.name||null,
+    samples:t.samples??null
   })),
   products:(v.products||[]).map(link=>({
     id:link.productId,name:link.product?.name||null,quantity:link.quantity
@@ -57,7 +58,23 @@ async function submitVisit(user,input){
       throw new HttpError(400,'لازم تحدد منطقة صحيحة لكل جهة ضمن الجولة');
   }
 
-  const products=input?.products??[];
+  let products=input?.products??[];
+  const samplesByTarget=input?.samplesByTarget;
+  if(samplesByTarget!==undefined){
+    if(input.products!==undefined||!samplesByTarget||typeof samplesByTarget!=='object'||Array.isArray(samplesByTarget)||
+      Object.keys(samplesByTarget).length!==raw.length||Object.keys(samplesByTarget).some(id=>!raw.includes(id)))
+      throw new HttpError(400,'يجب تسجيل العينات لكل جهة دون إرسال إجمالي منفصل');
+    const totals=new Map();
+    for(const id of raw){
+      const items=samplesByTarget[id];
+      if(!Array.isArray(items)||items.length>100||items.some(item=>!item||typeof item!=='object'||Array.isArray(item)||
+        typeof item.productId!=='string'||!UUID.test(item.productId)||!Number.isInteger(item.quantity)||item.quantity<1||item.quantity>1000000)||
+        new Set(items.map(item=>item.productId)).size!==items.length)
+        throw new HttpError(400,'بيانات العينات لكل جهة غير صحيحة');
+      for(const item of items)totals.set(item.productId,(totals.get(item.productId)||0)+item.quantity);
+    }
+    products=[...totals].map(([productId,quantity])=>({productId,quantity}));
+  }
   if(!Array.isArray(products)||products.length>100||
     products.some(item=>!item||typeof item!=='object'||Array.isArray(item)||
       typeof item.productId!=='string'||!UUID.test(item.productId)||
@@ -144,7 +161,8 @@ async function submitVisit(user,input){
         data:{...owner,teamIdAtVisit:rep.teamId,clientVisitId:input.clientVisitId,type,visitDate,note,
           latitude:loc.latitude,longitude:loc.longitude,locationAccuracy:loc.accuracy,
           locationCapturedAt:loc.capturedAt,
-          targets:{create:raw.map(id=>({[field]:id,areaIdAtVisit:areaForTarget.get(id)}))},
+          targets:{create:raw.map(id=>({[field]:id,areaIdAtVisit:areaForTarget.get(id),
+            ...(samplesByTarget!==undefined?{samples:samplesByTarget[id].map(({productId,quantity})=>({productId,quantity}))}:{})}))},
           ...(products.length?{products:{create:products.map(item=>({
             productId:item.productId,quantity:item.quantity
           }))}}:{})

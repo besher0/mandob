@@ -255,3 +255,28 @@ body{background:var(--idm-bg)}
   padding:7px 10px;line-height:1.4;font-size:12px;
 }
 .company-legacy-shell .company-data-page .data-table{overflow-x:auto}
+
+/* Per-target samples: scoped to the existing tour review and idm palette. */
+.tour-samples{display:grid;gap:12px;min-width:0;color:var(--idm-ink)}
+.tour-samples h3,.tour-samples p{margin:0}
+.tour-samples progress{width:100%;height:6px;border:0;border-radius:6px;overflow:hidden;appearance:none;background:var(--idm-border)}
+.tour-samples progress::-webkit-progress-bar{background:var(--idm-border)}
+.tour-samples progress::-webkit-progress-value{background:var(--idm-primary)}
+.tour-samples progress::-moz-progress-bar{background:var(--idm-primary)}
+.tour-sample-card{background:#fff;border:1px solid var(--idm-border);border-radius:16px;overflow:hidden;min-width:0}
+.tour-sample-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:15px;flex-wrap:wrap}
+.tour-sample-head small,.tour-sample-product small{display:block;margin-top:5px}
+.tour-sample-head .btn{min-width:0;white-space:normal;padding:8px 12px}
+.tour-sample-chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 15px 14px}
+.tour-sample-chips span{background:var(--idm-primary-soft);color:var(--idm-primary);border-radius:7px;padding:6px 9px;font-size:12px}
+.tour-sample-editor{display:grid;gap:12px;padding:14px;background:var(--idm-bg);border-top:1px solid var(--idm-border)}
+.tour-sample-none{display:flex;align-items:center;gap:8px}
+.tour-sample-none input{width:17px;height:17px;accent-color:var(--idm-primary)}
+.tour-sample-search{width:100%;min-width:0;border:1px solid var(--idm-border);border-radius:10px;padding:10px;background:#fff}
+.tour-sample-product{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--idm-border);min-width:0}
+.tour-sample-product>div:first-child{min-width:0;overflow-wrap:anywhere}
+.tour-sample-counter{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.tour-sample-counter button{width:32px;height:32px;border:0;border-radius:8px;padding:0;background:var(--idm-primary-soft);color:var(--idm-primary);font-weight:700;font-size:18px}
+.tour-sample-counter button:disabled{opacity:.45;cursor:not-allowed}
+.tour-sample-counter input{width:56px;min-width:0;text-align:center;border:0;background:transparent;color:var(--idm-primary);font-weight:700;appearance:textfield;padding:4px}
+.tour-sample-counter input::-webkit-inner-spin-button,.tour-sample-counter input::-webkit-outer-spin-button{appearance:none}

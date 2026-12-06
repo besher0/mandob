@@ -1239,7 +1239,7 @@ function registerRoutes(app,wrap) {
     requireRole(req.user,MANAGEMENT);
     const isCompanyAdmin=req.user.role==='COMPANY_ADMIN';
     const entityId=req.query?.entityId===undefined?null:validId(req.query.entityId);
-    if(isCompanyAdmin&&!entityId)throw new HttpError(400,'اختر جهة طبية محددة');
+    if(isCompanyAdmin&&!entityId)throw new HttpError(403,'يجب تحديد جهة طبية واحدة لعرض إحصاءاتها');
     const kind=req.query?.kind;
     const fields={doctors:{model:'doctor',column:'doctorId'},
       pharmacies:{model:'pharmacy',column:'pharmacyId'},

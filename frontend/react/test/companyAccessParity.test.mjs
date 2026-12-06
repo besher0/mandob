@@ -15,7 +15,10 @@ test('employee modal only renders its intended add/edit form',()=>{
   assert.match(users,/\{canCreate&&editing&&<Section title=/);
   assert.match(access,/initialEditId=\{editingId\} editorOnly=\{true\}/);
   assert.match(access,/className="company-embedded-v2 company-access-editor"/);
-  assert.match(access,/done=\{\(\)=>\{setEditorOpen\(false\);setEditingId\(null\);done\(\);\}\}/);
+  assert.match(access,/const closeEditor=\(\)=>\{setEditorOpen\(false\);setEditingId\(null\);\}/);
+  assert.match(access,/done=\{\(\)=>\{closeEditor\(\);done\(\);\}\}/);
+  assert.match(access,/editorOpen&&!editingId&&<CompanyCreateUser/);
+  assert.match(access,/editorOpen&&editingId[\s\S]*?<CompanyEditRep/);
 });
 
 test('employee search has bounded rows, role and status filters',()=>{

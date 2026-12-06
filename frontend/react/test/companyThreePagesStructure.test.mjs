@@ -57,14 +57,17 @@ test('company settings embeds specialty, product and stock transfer tabs, not se
   assert.match(app,/مخزون عينات الفرق وتوزيعه على المندوبين/);
 });
 
-test('company roles are tabular and employee editing is inline with real existing APIs',()=>{
+test('company roles are tabular and employee editing uses the existing modal APIs',()=>{
   assert.match(access,/company-access-roles-table/);
-  assert.match(access,/className="dashboard-card company-access-inline-editor"/);
-  assert.match(access,/id="company-access-editor"/);
+  assert.match(access,/editorOpen&&!editingId&&<CompanyCreateUser/);
+  assert.match(access,/editorOpen&&editingId[\s\S]*?<CompanyEditRep/);
+  assert.match(access,/className="company-embedded-v2 company-access-editor"/);
   assert.match(access,/company-access-table/);
   assert.match(access,/initialEditId=\{editingId\} editorOnly=\{true\}/);
-  assert.doesNotMatch(access,/<CompanyModal open=\{editorOpen\}/);
+  assert.match(access,/<CompanyModal open=\{editorOpen&&Boolean\(editingId\)/);
+  assert.match(access,/onClose=\{closeEditor\}/);
+  assert.match(app,/await post\('\/sales\/accounts',\{name:payload\.name,username:payload\.username,password:payload\.password\}\)/);
   assert.doesNotMatch(access,/post\('\/company\/access\/roles'/);
-  assert.match(theme,/\.company-legacy-shell \.company-access-inline-editor/);
+  assert.match(theme,/\.company-legacy-shell \.company-access-role-grid/);
   assert.match(theme,/\.company-legacy-shell \.company-cycle-overview/);
 });

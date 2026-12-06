@@ -63,7 +63,9 @@ test('province coverage shows actual remaining goals rather than low-coverage ar
   assert.doesNotMatch(dashboard,/>\{item\.attention\}<\/td>/);
   assert.match(coverage,/remaining:Math\.max\(0,target-done\)/);
   assert.match(coverage,/المتبقي \{row\.remaining\}/);
-  assert.match(coverage,/أهداف المناطق داخل كل محافظة/);
+  assert.match(coverage,/aria-label="إحصائيات كل منطقة"/);
+  assert.match(coverage,/\['المطلوب',row\.target\]/);
+  assert.match(coverage,/\['المتبقي',row\.remaining\]/);
 });
 
 test('company roles and employees have independent in-page sections, without custom role writes',()=>{

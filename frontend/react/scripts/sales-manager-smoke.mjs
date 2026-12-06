@@ -37,7 +37,7 @@ try{
   await page.waitForURL('**/sales-manager/visits');
   await page.getByText('لا توجد زيارات مسجلة',{exact:true}).waitFor();
   await page.getByRole('button',{name:'+ إضافة زيارة',exact:true}).click();
-  await page.getByLabel('المحافظة',{exact:true}).selectOption(provinceId);
+  await page.getByRole('combobox',{name:'المحافظة',exact:true}).selectOption(provinceId);
   await page.getByLabel('الصيدلية أو المشفى',{exact:true}).selectOption('HOSPITAL:'+targetId);
   await page.getByLabel('ملاحظة',{exact:true}).fill('زيارة تجريبية');
   await page.getByRole('button',{name:'تسجيل الزيارة',exact:true}).click();

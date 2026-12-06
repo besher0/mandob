@@ -29,7 +29,7 @@ const matrix=[
   ['GET','/api/manager/reps/:id/detail','M'],
   ['GET','/api/manager/reps/:id/v2-targets','M'],
   ['GET','/api/manager/areas/:id/performance','M'],
-  ['GET','/api/manager/medical-stats','M'],
+  ['GET','/api/manager/medical-stats','AM'],
   ['GET','/api/manager/visit-distribution','M'],
   ['PATCH','/api/manager/medical/:kind/:id','M'],
   ['POST','/api/teams','A'],
@@ -217,6 +217,7 @@ test('v2 API route inventory and role/tenant authorization matrix',{
         .replace('/rep-reports/:id','/rep-reports/'+randomUUID())
         .replace('/reps/:repId','/reps/'+rep.id);
       if(result==='/api/weekly-visits-count')result+='?repId='+rep.id;
+      if(result==='/api/manager/medical-stats')result+='?kind=doctors&entityId='+doctor.id;
       return result;
     }
     let checks=0;
@@ -703,7 +704,13 @@ test('v2 API route inventory and role/tenant authorization matrix',{
       'GET',null,cookies.M);
     assert.equal(filteredExcel.status,200,JSON.stringify(filteredExcel.data));
     assert.equal((await call('/api/manager/medical-stats?kind=doctors',
-      'GET',null,cookies.A)).status,403);
+      'GET',null,cookies.A)).status,403,'Company admin cannot request unrestricted medical statistics');
+    const companyMedicalStats=await call('/api/manager/medical-stats?kind=doctors&entityId='+doctor.id,'GET',null,cookies.A);
+    assert.equal(companyMedicalStats.status,200,JSON.stringify(companyMedicalStats.data));
+    assert.equal(companyMedicalStats.data.length,1);
+    assert.equal(companyMedicalStats.data[0].id,doctor.id);
+    assert.equal((await call('/api/manager/medical-stats?kind=doctors&entityId='+foreignDoctor.id,
+      'GET',null,cookies.A)).status,404,'Company admin must not read foreign medical statistics');
     assert.equal((await call('/api/manager/areas/'+managedAreaId+'/performance',
       'GET',null,loginB.cookie)).status,403);
 

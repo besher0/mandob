@@ -455,6 +455,8 @@ model VisitTarget {
   // Explicit visit-time area attribution. NULL denotes historical tours with
   // no trustworthy per-target area information; never backfill by current links.
   areaIdAtVisit String?
+  // Null for legacy rounds; an empty array records no samples for this target.
+  samples Json?
   areaAtVisit Area? @relation("VisitTargetRecordedArea",fields:[areaIdAtVisit],references:[id],onDelete:Restrict)
   @@index([areaIdAtVisit,doctorId])
   @@unique([visitId,doctorId])

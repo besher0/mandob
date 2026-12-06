@@ -6052,9 +6052,12 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
     initialAreaId?[initialAreaId]:[]);
   const [targetIds,setTargetIds]=useState<string[]>([]);
   const [areaByTarget,setAreaByTarget]=useState<Record<string,string>>({});
-  // Product promotion is recorded once for the whole tour. Presence means
-  // the product was promoted; the value is the total quantity distributed.
-  const [visitProducts,setVisitProducts]=useState<Record<string,number>>({});
+  const [targetSamples,setTargetSamples]=useState<Record<string,Record<string,number>>>({});
+  const [sampleEditor,setSampleEditor]=useState<string|null>(null);
+  const [sampleDraft,setSampleDraft]=useState<Record<string,number>>({});
+  const [noSamples,setNoSamples]=useState(false);
+  const [sampleSearch,setSampleSearch]=useState('');
+  const [sampleError,setSampleError]=useState('');
   const [visitNote,setVisitNote]=useState('');
   const [visitDate,setVisitDate]=useState(today());
   const [search,setSearch]=useState('');
@@ -6101,6 +6104,38 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
   const {data:plan,error:planError}=useData('/rep-plan',refresh+':'+loadRetry);
   const {data:specialtyOptions}=useData('/specialties',refresh+':'+loadRetry);
   const products=plan?.products||[];
+  const usedSamples=(productId:string,except?:string)=>targetIds.reduce((sum,id)=>
+    sum+(id===except?0:targetSamples[id]?.[productId]||0),0);
+  const availableSamples=(product:Any,except?:string)=>Math.max(0,
+    Math.min(1000000,Math.floor(Number(product.stockQuantity)||0))-usedSamples(product.id,except));
+  const sampleCount=targetIds.filter(id=>targetSamples[id]!==undefined).length;
+  const allSamplesDone=sampleCount===targetIds.length;
+  const sampleTotals=products.map((p:Any)=>({...p,quantity:usedSamples(p.id)})).filter((p:Any)=>p.quantity>0);
+  const samplesValid=targetIds.every(id=>Object.entries(targetSamples[id]||{}).every(([productId,q])=>{
+    const product=products.find((p:Any)=>p.id===productId);
+    return product&&q>0&&q<=availableSamples(product,id);
+  }));
+  function openSampleEditor(id:string){
+    if(sampleEditor&&sampleEditor!==id&&!window.confirm('تجاهل التعديلات غير المحفوظة؟'))return;
+    const saved=targetSamples[id];
+    setSampleEditor(id);setSampleDraft({...saved});setNoSamples(!!saved&&!Object.keys(saved).length);
+    setSampleSearch('');setSampleError('');
+  }
+  function closeSampleEditor(){setSampleEditor(null);setSampleError('');}
+  function changeSample(product:Any,value:number){
+    if(!sampleEditor)return;
+    const q=Math.max(0,Math.min(availableSamples(product,sampleEditor),Math.floor(value)||0));
+    setSampleDraft(old=>{const next={...old};if(q)next[product.id]=q;else delete next[product.id];return next;});
+    setSampleError('');
+  }
+  function saveTargetSamples(){
+    if(!sampleEditor)return;
+    if(!noSamples&&!Object.keys(sampleDraft).length){setSampleError('أدخل كمية أو اختر لم أصرف عينات.');return;}
+    if(!noSamples&&Object.entries(sampleDraft).some(([id,q])=>{const p=products.find((x:Any)=>x.id===id);return !p||q>availableSamples(p,sampleEditor);})){
+      setSampleError('الكمية تتجاوز الرصيد المتاح');return;
+    }
+    setTargetSamples(old=>({...old,[sampleEditor]:noSamples?{}:{...sampleDraft}}));closeSampleEditor();
+  }
  
   const chosenAreas=(areas||[]).filter((area:Any)=>selectedAreaIds.includes(area.id));
   const allowedTargets=targetsForAreas(targets||[],selectedAreaIds);
@@ -6157,7 +6192,7 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
   function chooseType(next:string){
     if(next!==type){
       setType(next);setSelectedAreaIds([]);setTargetIds([]);setAreaByTarget({});
-      setVisitProducts({});setVisitNote('');
+      setTargetSamples({});setSampleEditor(null);setSampleDraft({});setNoSamples(false);setSampleSearch('');setSampleError('');setVisitNote('');
       const stored=loadStoredTourFilters(user.id,next);
       setFilterGrades(stored.grades);setFilterSpecialties(stored.specialties);
       setFilterCategories(stored.categories);setUnvisitedOnly(stored.unvisitedOnly);
@@ -6201,11 +6236,13 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
       });
       if(orderedAreas.some(([,areaId])=>!areaId))
         throw Error('في جهة مشتركة بين عدة مناطق ولم يتم اختيار منطقة زيارتها');
-      const orderedProducts=Object.entries(visitProducts)
-        .sort(([a],[b])=>a.localeCompare(b))
-        .map(([productId,quantity])=>({productId,quantity}));
+      if(!plan||planError||sampleEditor||!allSamplesDone||!samplesValid)
+        throw Error('أكمل تسجيل العينات لجميع الجهات وتحقق من الرصيد المتاح');
+      const orderedSamples=Object.fromEntries([...targetIds].sort().map(id=>[id,
+        Object.entries(targetSamples[id]).sort(([a],[b])=>a.localeCompare(b))
+          .map(([productId,quantity])=>({productId,quantity}))]));
       const note=visitNote.trim();
-      const signature=JSON.stringify([type,visitDate,orderedAreas,orderedProducts,note]);
+      const signature=JSON.stringify([type,visitDate,orderedAreas,orderedSamples,note]);
       let body:Any;
       if(retryDraft.current?.signature===signature)body=retryDraft.current.body;
       else{
@@ -6226,7 +6263,7 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
         // Navigating away cancels the watch and must not submit a detached round.
         if(!mounted.current)return;
         body={clientVisitId:crypto.randomUUID(),type,visitDate,targetIds:[...targetIds],
-          areaByTarget:Object.fromEntries(orderedAreas),products:orderedProducts,note,
+          areaByTarget:Object.fromEntries(orderedAreas),samplesByTarget:orderedSamples,note,
           location:{latitude:position.coords.latitude,longitude:position.coords.longitude,
             accuracy:position.coords.accuracy,capturedAt:new Date(position.timestamp).toISOString()}};
         retryDraft.current={signature,body};
@@ -6236,7 +6273,7 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
       setLast('تم حفظ الجولة رقم '+result.id+
         (result.duplicate?' (كانت محفوظة مسبقاً)':'')+' مع موقع نهاية الجولة');
       retryDraft.current=null;setTargetIds([]);setSelectedAreaIds([]);setAreaByTarget({});
-      setVisitProducts({});setVisitNote('');setSearch('');setFilterOpen(false);
+      setTargetSamples({});setSampleEditor(null);setSampleDraft({});setNoSamples(false);setSampleSearch('');setSampleError('');setVisitNote('');setSearch('');setFilterOpen(false);
       setStep('setup');done();onSaved?.();
     }catch(err:Any){
       if(isGpsError(err))retryDraft.current=null;
@@ -6248,7 +6285,8 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
   }
   function back(to:TourStep){
     if(busy)return;
-    setError('');setStep(to);
+    if(sampleEditor&&!window.confirm('تجاهل التعديلات غير المحفوظة؟'))return;
+    closeSampleEditor();setError('');setStep(to);
   }
   return <Section title="إنهاء جولة جديدة">
      {last&&<Notice kind="success">{last}</Notice>}
@@ -6515,51 +6553,46 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
         </li>)}</ul>
       </div>
 
-      <div className="tour-products tour-products-global">
-        <strong>الأصناف المروّج لها ضمن الجولة</strong>
-        <small className="muted">حدد الصنف مرة واحدة، وسجل إجمالي الكمية التي وزعتها خلال الجولة كلها.</small>
-        {planError?<Notice kind="error">{planError}</Notice>:
-          !plan?<small className="muted">جارٍ تحميل الأصناف...</small>:
-          products.length===0?<small className="muted">لا يوجد أصناف مسندة إليك</small>:
-          <div className="tour-product-rows">{products.map((product:Any)=>{
-            const checked=visitProducts[product.id]!==undefined;
-            const maxQuantity=Math.max(0,Math.min(1000000,Math.floor(Number(product.stockQuantity)||0)));
-            const changeQuantity=(delta:number)=>setVisitProducts(previous=>{
-              if(previous[product.id]===undefined)return previous;
-              return {...previous,[product.id]:Math.max(0,Math.min(maxQuantity,previous[product.id]+delta))};
-            });
-            return <div className={'tour-product-row'+(checked?' active':'')} key={product.id}>
-              <label className="tour-product-chip">
-                <input type="checkbox" checked={checked} disabled={busy}
-                  onChange={event=>setVisitProducts(previous=>{
-                    const next={...previous};
-                    if(event.target.checked)next[product.id]=0;
-                    else delete next[product.id];
-                    return next;
-                  })}/>
-                <span>{product.name} (رصيدك {product.stockQuantity??0})</span>
-              </label>
-              {checked&&<div className="tour-product-quantity">
-                <label htmlFor={'tour-quantity-'+product.id}>الكمية الموزعة</label>
-                <div className="tour-quantity-stepper">
-                  <input id={'tour-quantity-'+product.id} type="number" min="0" max={maxQuantity} step="1"
-                    inputMode="numeric" value={visitProducts[product.id]} disabled={busy}
-                    onChange={event=>setVisitProducts(previous=>({
-                      ...previous,[product.id]:Math.max(0,Math.min(maxQuantity,
-                        Number.parseInt(event.target.value||'0',10)||0))
-                    }))}/>
-                  <div className="tour-quantity-buttons">
-                    <button type="button" aria-label={'زيادة كمية '+product.name}
-                      disabled={busy||visitProducts[product.id]>=maxQuantity}
-                      onClick={()=>changeQuantity(1)}>▴</button>
-                    <button type="button" aria-label={'إنقاص كمية '+product.name}
-                      disabled={busy||visitProducts[product.id]<=0}
-                      onClick={()=>changeQuantity(-1)}>▾</button>
-                  </div>
-                </div>
+      <div className="tour-samples" dir="rtl">
+        <h3>عينات الجولة</h3>
+        <p className="muted">سجّل العينات المصروفة لكل جهة، ثم راجع إجمالي الكميات قبل إنهاء الجولة.</p>
+        <div><strong>{sampleCount} من {targetIds.length} جهات</strong> <small className="muted">تم تسجيل العينات لها</small></div>
+        <progress value={sampleCount} max={Math.max(1,targetIds.length)} aria-label="تقدم تسجيل العينات"/>
+        {planError?<Notice kind="error">{planError}</Notice>:!plan?<small className="muted">جارٍ تحميل الأصناف...</small>:
+          selectedTargets.map((item:Any)=>{
+            const saved=targetSamples[item.id],editing=sampleEditor===item.id;
+            return <article className="tour-sample-card" key={item.id}>
+              <div className="tour-sample-head"><div><strong>{item.name}</strong><small className="muted">{saved?'✓ تم التسجيل':'بانتظار تسجيل العينات'}</small></div>
+                <button type="button" className="btn outline" disabled={busy} onClick={()=>editing?saveTargetSamples():openSampleEditor(item.id)}>
+                  {editing?'تم':saved?'تعديل العينات':'+ إضافة عينات'}
+                </button></div>
+              {saved&&<div className="tour-sample-chips">{Object.keys(saved).length?Object.entries(saved).map(([id,q])=>
+                <span key={id} dir="ltr">{products.find((p:Any)=>p.id===id)?.name||'صنف غير متاح'} × {q}</span>):<span>لم تُصرف عينات</span>}</div>}
+              {editing&&<div className="tour-sample-editor">
+                <label className="tour-sample-none"><input type="checkbox" checked={noSamples} disabled={busy} onChange={e=>{setNoSamples(e.target.checked);setSampleError('');}}/> لم أصرف عينات لهذه الجهة</label>
+                {!noSamples&&<><input className="tour-sample-search" type="search" placeholder="ابحث عن صنف..." value={sampleSearch} onChange={e=>setSampleSearch(e.target.value)} disabled={busy}/>
+                  {products.filter((p:Any)=>p.name.toLowerCase().includes(sampleSearch.trim().toLowerCase())).map((p:Any)=>{
+                    const max=availableSamples(p,item.id),q=sampleDraft[p.id]||0;
+                    return <div className="tour-sample-product" key={p.id}>
+                      <div><strong dir="ltr">{p.name}</strong><small className="muted">المتاح: {max} عينة</small></div>
+                      <div className="tour-sample-counter" dir="ltr">
+                        <button type="button" aria-label={'إنقاص كمية '+p.name} disabled={busy||q===0} onClick={()=>changeSample(p,q-1)}>−</button>
+                        <input type="number" aria-label={'كمية '+p.name} min={0} max={max} step={1} inputMode="numeric" value={q} disabled={busy} onChange={e=>changeSample(p,Number(e.target.value))}/>
+                        <button type="button" aria-label={'زيادة كمية '+p.name} disabled={busy||q>=max} onClick={()=>changeSample(p,q+1)}>+</button>
+                      </div>
+                    </div>;
+                  })}
+                  {!products.length&&<small className="muted">لا توجد أصناف مسندة إليك</small>}
+                </>}
+                {sampleError&&<Notice kind="error">{sampleError}</Notice>}
+                <button type="button" className="btn outline" disabled={busy} onClick={closeSampleEditor}>إلغاء</button>
               </div>}
-            </div>;
-          })}</div>}
+            </article>;
+          })}
+        <article className="tour-sample-card"><div className="tour-sample-head"><strong>ملخص صرف الجولة</strong><small className="muted">{sampleTotals.reduce((s:number,p:Any)=>s+p.quantity,0)} عينة</small></div>
+          <div className="tour-sample-chips">{sampleTotals.length?sampleTotals.map((p:Any)=><span key={p.id} dir="ltr">{p.name} × {p.quantity}</span>):<small className="muted">لا توجد عينات مسجلة بعد</small>}</div>
+        </article>
+        {!samplesValid&&<Notice kind="error">تغير رصيد الأصناف، عدّل الكميات قبل إنهاء الجولة.</Notice>}
       </div>
 
       <form className="form" onSubmit={save}>
@@ -6576,8 +6609,8 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
         <div className="button-group tour-actions">
           <button type="button" className="btn outline" disabled={busy}
             onClick={()=>back('targets')}>رجوع للجهات</button>
-          <button type="submit" className="btn primary" disabled={busy||!selectionValid}>
-            {busy?'جارٍ إنهاء الجولة...':'إنهاء الجولة'}
+          <button type="submit" className="btn primary" disabled={busy||!selectionValid||!plan||!!planError||!!sampleEditor||!allSamplesDone||!samplesValid}>
+            {busy?'جارٍ إنهاء الجولة...':'مراجعة وإنهاء الجولة'}
           </button>
         </div>
       </form>

@@ -1,6 +1,7 @@
 'use strict';
 const {prisma,HttpError,companyId,asDate,validateLocation}=require('./auth');
 const {sameVisit}=require('./domain');
+const {parseTargetSamples}=require('./target-samples');
 const {doctorTargetWhere}=require('./doctor-access');
 const {move:moveSampleStock}=require('./sample-stock-service');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,7 +24,11 @@ function listVisit(v){return {
   targets:v.targets.map(t=>({
     id:t.doctorId||t.pharmacyId||t.hospitalId,
     name:t.doctor?.name||t.pharmacy?.name||t.hospital?.name,
-    areaIdAtVisit:t.areaIdAtVisit,areaNameAtVisit:t.areaAtVisit?.name||null
+    areaIdAtVisit:t.areaIdAtVisit,areaNameAtVisit:t.areaAtVisit?.name||null,
+    samples:Array.isArray(t.sampleQuantities)?t.sampleQuantities.map(item=>({
+      id:item.productId,quantity:item.quantity,
+      name:v.products?.find(link=>link.productId===item.productId)?.product?.name||null
+    })):null
   })),
   products:(v.products||[]).map(link=>({
     id:link.productId,name:link.product?.name||null,quantity:link.quantity
@@ -57,7 +62,11 @@ async function submitVisit(user,input){
       throw new HttpError(400,'لازم تحدد منطقة صحيحة لكل جهة ضمن الجولة');
   }
 
-  const products=input?.products??[];
+  const hasTargetSamples=input?.targetSamples!==undefined;
+  const allocation=hasTargetSamples?parseTargetSamples(raw,input.targetSamples):null;
+  if(hasTargetSamples&&(!allocation||input.products!==undefined))
+    throw new HttpError(400,'سجّل العينات لكل جهة مرة واحدة وبكميات صحيحة');
+  const products=allocation?allocation.products:input?.products??[];
   if(!Array.isArray(products)||products.length>100||
     products.some(item=>!item||typeof item!=='object'||Array.isArray(item)||
       typeof item.productId!=='string'||!UUID.test(item.productId)||
@@ -144,7 +153,8 @@ async function submitVisit(user,input){
         data:{...owner,teamIdAtVisit:rep.teamId,clientVisitId:input.clientVisitId,type,visitDate,note,
           latitude:loc.latitude,longitude:loc.longitude,locationAccuracy:loc.accuracy,
           locationCapturedAt:loc.capturedAt,
-          targets:{create:raw.map(id=>({[field]:id,areaIdAtVisit:areaForTarget.get(id)}))},
+          targets:{create:raw.map(id=>({[field]:id,areaIdAtVisit:areaForTarget.get(id),
+            ...(allocation?{sampleQuantities:allocation.byTarget.get(id)}:{})}))},
           ...(products.length?{products:{create:products.map(item=>({
             productId:item.productId,quantity:item.quantity
           }))}}:{})

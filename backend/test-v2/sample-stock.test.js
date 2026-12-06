@@ -94,6 +94,31 @@ test('sample stock transfers and tour consumption stay transactional',{
       movementType:'VISIT_CONSUMPTION'}}),1);
     assert.equal((await call('/sample-stock/to-team','POST',
       {productId:product.id,teamId:team.id,quantity:1},cookies.rep)).status,403);
+    const secondDoctor=await prisma.doctor.create({data:{companyId,areaId:area.id,
+      name:'Second stock doctor',specialty:'Cardiology'}});
+    const {products:legacyProducts,...baseTour}=tour;
+    const allocated={...baseTour,clientVisitId:randomUUID(),targetIds:[doctor.id,secondDoctor.id],
+      targetSamples:[{targetId:doctor.id,products:[{productId:product.id,quantity:2}]},
+        {targetId:secondDoctor.id,products:[{productId:product.id,quantity:1}]}]};
+    const saved=await call('/visits','POST',allocated,cookies.rep);
+    assert.equal(saved.status,201,JSON.stringify(saved.data));
+    assert.equal(await quantity('REP',rep.id),2);
+    assert.equal(saved.data.products[0].quantity,3);
+    assert.equal(saved.data.targets.find(t=>t.id===doctor.id).samples[0].quantity,2);
+    assert.equal((await call('/visits','POST',allocated,cookies.rep)).status,200);
+    assert.equal(await quantity('REP',rep.id),2);
+    const swapped={...allocated,targetSamples:allocated.targetSamples.map((t,i)=>({
+      ...t,products:[{productId:product.id,quantity:i===0?1:2}]}))};
+    assert.equal((await call('/visits','POST',swapped,cookies.rep)).status,409);
+    const overdraw={...allocated,clientVisitId:randomUUID()};
+    assert.equal((await call('/visits','POST',overdraw,cookies.rep)).status,409);
+    assert.equal(await quantity('REP',rep.id),2);
+    assert.equal(await prisma.visit.count({where:{companyId}}),2);
+    const empty={...allocated,clientVisitId:randomUUID(),targetSamples:allocated.targetIds.map(targetId=>({targetId,products:[]}))};
+    const noSamples=await call('/visits','POST',empty,cookies.rep);
+    assert.equal(noSamples.status,201,JSON.stringify(noSamples.data));
+    assert.deepEqual(noSamples.data.targets[0].samples,[]);
+    assert.equal(await quantity('REP',rep.id),2);
   }finally{
     if(companyId){
       const where={companyId};

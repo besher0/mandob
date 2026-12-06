@@ -17,6 +17,19 @@ function sameVisit(existing, requested) {
   if(requested.areaByTarget!==undefined &&
      existing.targets.some(t=>requested.areaByTarget?.[t.doctorId||t.pharmacyId||t.hospitalId]!==t.areaIdAtVisit))
     return false;
+  // A retry must match the allocation, not merely the same grand total.
+  const hasAllocation=existing.targets.some(t=>Array.isArray(t.sampleQuantities));
+  if(hasAllocation||requested.targetSamples!==undefined){
+    if(!hasAllocation||!Array.isArray(requested.targetSamples)||
+      requested.targetSamples.length!==existing.targets.length)return false;
+    const normalize=items=>JSON.stringify(items.map(item=>[item.productId,item.quantity])
+      .sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+    if(existing.targets.some(t=>{
+      const row=requested.targetSamples.find(item=>item.targetId===(t.doctorId||t.pharmacyId||t.hospitalId));
+      return !Array.isArray(t.sampleQuantities)||!row||!Array.isArray(row.products)||
+        normalize(t.sampleQuantities)!==normalize(row.products);
+    }))return false;
+  }
   if(requested.products!==undefined){
     const saved=(existing.products||[]).map(link=>[link.productId,link.quantity])
       .sort((a,b)=>String(a[0]).localeCompare(String(b[0])));

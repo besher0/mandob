@@ -4,6 +4,7 @@ import AreaOrganization from './AreaOrganization';
 import CompanySalesPage from './CompanySalesPage';
 import {buildCompanyAreaStats} from './companyAreaCoverage.mjs';
 import EndLocationArea from './EndLocationArea';
+import TargetSamples, {type SamplesByTarget, samplesValid} from './TargetSamples';
 import {ManagerDashboardV2} from './ManagerDashboardV2';
 import {ManagerRepDetailsV2,DoctorCycleDetails} from './ManagerRepDetailsV2';
 import {ManagerV2RepEditor,ManagerV2TeamEditor,ManagerV2TeamMembers,CompanyV2UserEditor,CompanyV2ManagerEditor,SharedEditorDialog} from './ManagerV2Editors';
@@ -6052,9 +6053,8 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
     initialAreaId?[initialAreaId]:[]);
   const [targetIds,setTargetIds]=useState<string[]>([]);
   const [areaByTarget,setAreaByTarget]=useState<Record<string,string>>({});
-  // Product promotion is recorded once for the whole tour. Presence means
-  // the product was promoted; the value is the total quantity distributed.
-  const [visitProducts,setVisitProducts]=useState<Record<string,number>>({});
+  const [samplesByTarget,setSamplesByTarget]=useState<SamplesByTarget>({});
+  const [editingSamples,setEditingSamples]=useState(false);
   const [visitNote,setVisitNote]=useState('');
   const [visitDate,setVisitDate]=useState(today());
   const [search,setSearch]=useState('');
@@ -6157,7 +6157,7 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
   function chooseType(next:string){
     if(next!==type){
       setType(next);setSelectedAreaIds([]);setTargetIds([]);setAreaByTarget({});
-      setVisitProducts({});setVisitNote('');
+      setSamplesByTarget({});setEditingSamples(false);setVisitNote('');
       const stored=loadStoredTourFilters(user.id,next);
       setFilterGrades(stored.grades);setFilterSpecialties(stored.specialties);
       setFilterCategories(stored.categories);setUnvisitedOnly(stored.unvisitedOnly);
@@ -6185,7 +6185,9 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
     if(!selectionValid||loadError||areaError){
       setError('اختر جهة واحدة على الأقل، وإذا كانت الجهة مشتركة بين مناطق مختارة حدّد منطقة زيارتها');return;
     }
-    setError('');setStep('review');
+    setSamplesByTarget(previous=>Object.fromEntries(Object.entries(previous)
+      .filter(([id])=>targetIds.includes(id))));
+    setEditingSamples(false);setError('');setStep('review');
   }
   async function save(e:React.FormEvent<HTMLFormElement>){
     e.preventDefault();
@@ -6201,11 +6203,13 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
       });
       if(orderedAreas.some(([,areaId])=>!areaId))
         throw Error('في جهة مشتركة بين عدة مناطق ولم يتم اختيار منطقة زيارتها');
-      const orderedProducts=Object.entries(visitProducts)
-        .sort(([a],[b])=>a.localeCompare(b))
-        .map(([productId,quantity])=>({productId,quantity}));
+      if(editingSamples||!plan||planError||!samplesValid(targetIds,samplesByTarget,products))
+        throw Error('أكمل تسجيل العينات لجميع الجهات وتأكد من رصيد الأصناف');
+      const targetSamples=[...targetIds].sort().map(targetId=>({targetId,
+        products:Object.entries(samplesByTarget[targetId]).sort(([a],[b])=>a.localeCompare(b))
+          .map(([productId,quantity])=>({productId,quantity}))}));
       const note=visitNote.trim();
-      const signature=JSON.stringify([type,visitDate,orderedAreas,orderedProducts,note]);
+      const signature=JSON.stringify([type,visitDate,orderedAreas,targetSamples,note]);
       let body:Any;
       if(retryDraft.current?.signature===signature)body=retryDraft.current.body;
       else{
@@ -6226,7 +6230,7 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
         // Navigating away cancels the watch and must not submit a detached round.
         if(!mounted.current)return;
         body={clientVisitId:crypto.randomUUID(),type,visitDate,targetIds:[...targetIds],
-          areaByTarget:Object.fromEntries(orderedAreas),products:orderedProducts,note,
+          areaByTarget:Object.fromEntries(orderedAreas),targetSamples,note,
           location:{latitude:position.coords.latitude,longitude:position.coords.longitude,
             accuracy:position.coords.accuracy,capturedAt:new Date(position.timestamp).toISOString()}};
         retryDraft.current={signature,body};
@@ -6236,7 +6240,7 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
       setLast('تم حفظ الجولة رقم '+result.id+
         (result.duplicate?' (كانت محفوظة مسبقاً)':'')+' مع موقع نهاية الجولة');
       retryDraft.current=null;setTargetIds([]);setSelectedAreaIds([]);setAreaByTarget({});
-      setVisitProducts({});setVisitNote('');setSearch('');setFilterOpen(false);
+      setSamplesByTarget({});setEditingSamples(false);setVisitNote('');setSearch('');setFilterOpen(false);
       setStep('setup');done();onSaved?.();
     }catch(err:Any){
       if(isGpsError(err))retryDraft.current=null;
@@ -6248,7 +6252,7 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
   }
   function back(to:TourStep){
     if(busy)return;
-    setError('');setStep(to);
+    setEditingSamples(false);setError('');setStep(to);
   }
   return <Section title="إنهاء جولة جديدة">
      {last&&<Notice kind="success">{last}</Notice>}
@@ -6370,6 +6374,9 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
                   setTargetIds(previous=>selected?
                     (previous.length>=maxTargets?previous:[...previous,item.id]):
                     previous.filter(id=>id!==item.id));
+                  if(!selected)setSamplesByTarget(previous=>{
+                    const next={...previous};delete next[item.id];return next;
+                  });
                   setAreaByTarget(previous=>{
                     const next={...previous};
                     if(!selected)delete next[item.id];
@@ -6415,7 +6422,7 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
       <div className="button-group tour-actions">
         <button type="button" className="btn outline" onClick={()=>back('setup')}>رجوع للمناطق</button>
         {targetIds.length>0&&<button type="button" className="btn outline"
-          disabled={busy} onClick={()=>{setTargetIds([]);setAreaByTarget({});}}>
+          disabled={busy} onClick={()=>{setTargetIds([]);setAreaByTarget({});setSamplesByTarget({});}}>
           إلغاء التحديد
         </button>}
         <button type="button" className="btn primary" onClick={proceedToReview}
@@ -6515,52 +6522,13 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
         </li>)}</ul>
       </div>
 
-      <div className="tour-products tour-products-global">
-        <strong>الأصناف المروّج لها ضمن الجولة</strong>
-        <small className="muted">حدد الصنف مرة واحدة، وسجل إجمالي الكمية التي وزعتها خلال الجولة كلها.</small>
-        {planError?<Notice kind="error">{planError}</Notice>:
-          !plan?<small className="muted">جارٍ تحميل الأصناف...</small>:
-          products.length===0?<small className="muted">لا يوجد أصناف مسندة إليك</small>:
-          <div className="tour-product-rows">{products.map((product:Any)=>{
-            const checked=visitProducts[product.id]!==undefined;
-            const maxQuantity=Math.max(0,Math.min(1000000,Math.floor(Number(product.stockQuantity)||0)));
-            const changeQuantity=(delta:number)=>setVisitProducts(previous=>{
-              if(previous[product.id]===undefined)return previous;
-              return {...previous,[product.id]:Math.max(0,Math.min(maxQuantity,previous[product.id]+delta))};
-            });
-            return <div className={'tour-product-row'+(checked?' active':'')} key={product.id}>
-              <label className="tour-product-chip">
-                <input type="checkbox" checked={checked} disabled={busy}
-                  onChange={event=>setVisitProducts(previous=>{
-                    const next={...previous};
-                    if(event.target.checked)next[product.id]=0;
-                    else delete next[product.id];
-                    return next;
-                  })}/>
-                <span>{product.name} (رصيدك {product.stockQuantity??0})</span>
-              </label>
-              {checked&&<div className="tour-product-quantity">
-                <label htmlFor={'tour-quantity-'+product.id}>الكمية الموزعة</label>
-                <div className="tour-quantity-stepper">
-                  <input id={'tour-quantity-'+product.id} type="number" min="0" max={maxQuantity} step="1"
-                    inputMode="numeric" value={visitProducts[product.id]} disabled={busy}
-                    onChange={event=>setVisitProducts(previous=>({
-                      ...previous,[product.id]:Math.max(0,Math.min(maxQuantity,
-                        Number.parseInt(event.target.value||'0',10)||0))
-                    }))}/>
-                  <div className="tour-quantity-buttons">
-                    <button type="button" aria-label={'زيادة كمية '+product.name}
-                      disabled={busy||visitProducts[product.id]>=maxQuantity}
-                      onClick={()=>changeQuantity(1)}>▴</button>
-                    <button type="button" aria-label={'إنقاص كمية '+product.name}
-                      disabled={busy||visitProducts[product.id]<=0}
-                      onClick={()=>changeQuantity(-1)}>▾</button>
-                  </div>
-                </div>
-              </div>}
-            </div>;
-          })}</div>}
-      </div>
+      {planError?<Notice kind="error">{planError}
+        <button type="button" className="btn small outline" disabled={busy}
+          onClick={()=>setLoadRetry(value=>value+1)}>إعادة التحميل</button>
+      </Notice>:!plan?<small className="muted">جارٍ تحميل الأصناف...</small>:
+        <TargetSamples targets={selectedTargets} products={products} value={samplesByTarget}
+          onChange={setSamplesByTarget} onEditing={setEditingSamples} busy={busy}
+          onReload={()=>setLoadRetry(value=>value+1)}/>}
 
       <form className="form" onSubmit={save}>
         <label className="field">تاريخ الجولة المختار
@@ -6576,7 +6544,8 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
         <div className="button-group tour-actions">
           <button type="button" className="btn outline" disabled={busy}
             onClick={()=>back('targets')}>رجوع للجهات</button>
-          <button type="submit" className="btn primary" disabled={busy||!selectionValid}>
+          <button type="submit" className="btn primary" disabled={busy||!selectionValid||editingSamples||!plan||Boolean(planError)||
+              !samplesValid(targetIds,samplesByTarget,products)}>
             {busy?'جارٍ إنهاء الجولة...':'إنهاء الجولة'}
           </button>
         </div>

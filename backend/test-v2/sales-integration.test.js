@@ -57,6 +57,7 @@ test('company sales APIs are tenant-isolated, priced and reviewed once',
     assert.equal((await call('/sales/accounts','GET',undefined,cr)).status,403);
     const managerLogin=await call('/login','POST',{username:'sman-'+suffix,password});
     assert.equal(managerLogin.status,200);
+    assert.equal(managerLogin.data.user.role,'SALES_MANAGER');
     const cm=managerLogin.cookie;
     assert.equal((await call('/sales/options','GET',undefined,cm)).status,200);
     assert.equal((await call('/sales/accounts','GET',undefined,cm)).status,403);
@@ -87,6 +88,16 @@ test('company sales APIs are tenant-isolated, priced and reviewed once',
     const replayVisit=await call('/sales/visits','POST',visitBody,ca);
     assert.equal(replayVisit.status,200);
     assert.equal(replayVisit.data.id,visit.data.id);
+    const hospital=await prisma.hospital.create({data:{companyId:a.id,areaId:aa.id,name:'Sales hospital'}});
+    const managerVisitBody={...visitBody,clientRef:randomUUID(),targetType:'HOSPITAL',targetId:hospital.id};
+    const managerVisit=await call('/sales/visits','POST',managerVisitBody,cm);
+    assert.equal(managerVisit.status,201,JSON.stringify(managerVisit.data));
+    assert.equal((await call('/sales/visits','POST',managerVisitBody,cm)).status,200);
+    const ownVisits=await call('/sales/visits','GET',undefined,cm);
+    assert.equal(ownVisits.status,200);
+    assert.equal(ownVisits.data.total,1);
+    assert.equal(ownVisits.data.items[0].hospitalId,hospital.id);
+    assert.equal((await call('/sales/accounts','POST',{name:'Forbidden',username:'forbidden-'+suffix,password},cm)).status,403);
     const orderBody={...visitBody,clientRef:randomUUID(),agentId:agent.data.id,
       visitId:visit.data.id,currency:'SYP',items:[{productId:productA.id,quantity:3,
         unitPrice:'100.00',offerType:'DISCOUNT',discountPercent:'10.00',bonusQuantity:0}]};
@@ -111,7 +122,7 @@ test('company sales APIs are tenant-isolated, priced and reviewed once',
     const summary=await call('/sales/summary','GET',undefined,ca);
     assert.equal(summary.status,200);
     assert.equal(summary.data.counts.PENDING,2);
-    assert.equal(summary.data.visits,1);
+    assert.equal(summary.data.visits,2);
     const listingB=await call('/sales/orders','GET',undefined,cb);
     assert.equal(listingB.status,200);
     assert.equal(listingB.data.total,0);
@@ -125,6 +136,10 @@ test('company sales APIs are tenant-isolated, priced and reviewed once',
     const doubleReview=await call('/sales/orders/'+order.data.id+'/review','PATCH',
       {status:'REJECTED',note:'duplicate'},ca);
     assert.equal(doubleReview.status,409);
+    const managerApproval=await call('/sales/orders/'+managerOrder.data.id+'/review','PATCH',{status:'APPROVED',note:'تم الاعتماد'},ca);
+    assert.equal(managerApproval.status,200);
+    const reviewedOwnOrders=await call('/sales/orders','GET',undefined,cm);
+    assert.equal(reviewedOwnOrders.data.items[0].status,'APPROVED');
     const conflictReplay=await call('/sales/orders','POST',{...orderBody,notes:'Different'},ca);
     assert.equal(conflictReplay.status,409);
     assert.equal(await prisma.visit.count({where:{companyId:a.id}}),0,

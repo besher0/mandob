@@ -12,8 +12,10 @@ const draft=()=>({clientRef:crypto.randomUUID(),provinceId:'',targetKey:'',agent
 const status:Record<string,string>={PENDING:'بانتظار المراجعة',APPROVED:'مقبول',REJECTED:'مرفوض'};
 const fmt=(v:unknown)=>Number(v||0).toLocaleString('ar-SY',{maximumFractionDigits:2});
 async function request(path:string,payload?:unknown){
-  const response=await fetch('/api/sales'+path,{credentials:'include',...(payload===undefined?{}:{
-    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})});
+  let response:Response;
+  try{response=await fetch('/api/sales'+path,{credentials:'include',...(payload===undefined?{}:{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})});}
+  catch{throw Error('تعذّر الاتصال بالخادم. تحقق من الاتصال ثم أعد المحاولة.');}
   const body=await response.json().catch(()=>({}));
   if(!response.ok)throw Error(body.error||'تعذّر تنفيذ العملية');
   return body;

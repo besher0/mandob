@@ -38,3 +38,9 @@ test('area-scoped pharmacy and doctor tour links preserve the actual area',()=>{
   assert.equal(routePath('REP','new-visit',{type:'DOCTOR',areaId:'area-42'}),
     '/rep/new-visit?type=DOCTOR&areaId=area-42');
 });
+
+
+test('sales managers enter their own visits and sales workspace',()=>{
+  assert.equal(homePath('SALES_MANAGER'),'/sales-manager/visits');
+  assert.equal(routePath('SALES_MANAGER','sales'),'/sales-manager/sales');
+});

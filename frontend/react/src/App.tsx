@@ -2,6 +2,7 @@ import React,{useEffect,useState,useRef} from 'react';
 import {BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useOutletContext, useSearchParams} from 'react-router-dom';
 import AreaOrganization from './AreaOrganization';
 import CompanySalesPage from './CompanySalesPage';
+import SalesManagerPage, {SalesManagerIcon} from './SalesManagerPage';
 import {buildCompanyAreaStats} from './companyAreaCoverage.mjs';
 import EndLocationArea from './EndLocationArea';
 import TargetSamples, {type SamplesByTarget, samplesValid} from './TargetSamples';
@@ -5195,7 +5196,7 @@ function CompanySettingsPage({refresh,done,user}:Any){
 // The current backend has fixed COMPANY_ADMIN / TEAM_MANAGER / REP roles, not
 // v2's dynamic permission-grant tables. Keep the navigation functional without
 // suggesting that custom RBAC edits are persisted when that API does not exist.
-function CompanyAccessPage({refresh,done}:Any){
+function CompanyAccessPage({refresh,done,navigateTo}:Any){
   const {data:staff,error}=useData('/users',refresh);
   const {data:teams}=useData('/teams',refresh);
   const [search,setSearch]=useState('');
@@ -5231,15 +5232,15 @@ function CompanyAccessPage({refresh,done}:Any){
   return <div className="company-access-page">
     <CompanyLegacyHead title="الأدوار والموظفون"
       subtitle="عرض الصلاحيات الأساسية وإدارة حسابات موظفي الشركة"
-      actions={<button className="primary-button" type="button"
-        onClick={()=>showEditor(null)}>+ إضافة موظف</button>}/>
+      actions={<div className="button-group"><button className="outline-button" type="button" onClick={()=>navigateTo('sales')}>إدارة المبيعات</button><button className="primary-button" type="button"
+        onClick={()=>showEditor(null)}>+ إضافة موظف</button></div>}/>
     {error&&<Notice kind="error">{error}</Notice>}
     <nav className="company-cycle-quick-nav company-access-quick-nav" aria-label="أقسام الأدوار والموظفين">
       <a href="#company-access-roles">الأدوار</a>
       <a href="#company-access-staff">الموظفون</a>
     </nav>
     <Notice>النظام الحالي يعتمد صلاحيات مدير الشركة ومدير الفريق والمندوب ومدير المبيعات.
-      يمكن إنشاء حساب مدير مبيعات من تبويب المبيعات. الأدوار المخصصة بصلاحيات حرة من V2
+      يمكن إنشاء حساب مدير مبيعات مباشرةً من إضافة موظف. الأدوار المخصصة بصلاحيات حرة من V2
       غير مدعومة ولا نعرض خيار إنشاء دور وهمي.</Notice>
     <section id="company-access-roles" className="company-access-roles-section" aria-labelledby="company-access-roles-title">
       <div className="section-heading"><div><h3 id="company-access-roles-title">الأدوار</h3>
@@ -5293,7 +5294,7 @@ function CompanyAccessPage({refresh,done}:Any){
             <td>{['REP','TEAM_MANAGER'].includes(employee.role)?
               <button type="button" className="outline-button"
                 onClick={()=>showEditor(employee.id)}>تعديل</button>:
-              <span>من إدارة الشركات</span>}</td>
+              employee.role==='SALES_MANAGER'?<button type="button" className="outline-button" onClick={()=>navigateTo('sales')}>إدارة الحساب</button>:<span>من إدارة الشركات</span>}</td>
           </tr>)}</tbody>
         </table></div>
         <div className="company-access-pagination">
@@ -5335,7 +5336,7 @@ function CompanyAdminRoute({section,revision,refresh,user,navigateTo,governorate
     case 'reports':return <CompanyReportsPage refresh={revision} user={user}/>;
     case 'cycles':return <CompanyCyclePage refresh={revision} done={refresh}/>;
     case 'settings':return <CompanySettingsPage refresh={revision} done={refresh} user={user}/>;
-    case 'access':return <CompanyAccessPage refresh={revision} done={refresh}/>;
+    case 'access':return <CompanyAccessPage refresh={revision} done={refresh} navigateTo={navigateTo}/>;
     default:return <Empty/>;
   }
 }
@@ -5345,7 +5346,7 @@ type RouteContext={user:User,revision:number,refresh:()=>void,navigateTo:(key:st
 function PageContent({section}:Any){
   const {user,revision,refresh,navigateTo,onLogout,companyGovernorate='all'}=useOutletContext<RouteContext>();
   const [params]=useSearchParams();
-  if(user.role==='SALES_MANAGER')return section==='sales'?<CompanySalesPage refresh={revision} onSaved={refresh} managerMode/>:<Empty/>;
+  if(user.role==='SALES_MANAGER')return <SalesManagerPage key={section} section={section==='sales'?'sales':'visits'} refresh={revision} onSaved={refresh}/>;
   const queryArea=params.get('areaId');
   const queryType=params.get('type');
   if(user.role==='TEAM_MANAGER'&&section!=='dashboard'){
@@ -5456,6 +5457,16 @@ function PageLayout({user,revision,onLogout,onRefresh}:Any){
     dashboard:'⌂',governorates:'▦',teams:'♙',doctors:'♙',pharmacies:'✚',
     hospitals:'▤',coverage:'◔',sales:'▣',cycles:'◴',settings:'⚙',access:'♙'
   };
+  if(user.role==='SALES_MANAGER')return <div className="sales-manager-shell" dir="rtl">
+    <aside className="sales-manager-sidebar">
+      <div className="sales-manager-brand"><span className="sales-manager-logo">i</span><div><strong>idm</strong><small>إدارة المبيعات</small></div></div>
+      <nav aria-label="إدارة المبيعات">{visibleMenu.map(([key,label]:[string,string])=><button key={key} type="button" aria-current={section===key?'page':undefined} className={section===key?'active':''} onClick={()=>navigateTo(key)}><SalesManagerIcon name={key}/><span>{label}</span></button>)}</nav>
+      <div className="sales-manager-profile"><strong>{user.name}</strong><small>مدير المبيعات</small><button type="button" onClick={onLogout}>تسجيل الخروج</button></div>
+    </aside>
+    <main className="sales-manager-main"><header className="sales-manager-topbar"><h1>{title}</h1><p>{user.name} — مدير المبيعات</p></header>
+      <Outlet context={{user,revision,refresh:onRefresh,navigateTo,onLogout,companyGovernorate}}/>
+    </main>
+  </div>;
   if(user.role==='COMPANY_ADMIN'){
     const governorates:string[]=[...new Set<string>([
       ...(companyProvinces||[]).map((province:Any)=>String(province.name||'').trim()),
@@ -7121,7 +7132,10 @@ function CompanyCreateUser({refresh,done,onClose}:Any){
   return <CompanyV2UserEditor teams={teams||[]} areas={areas||[]} products={products||[]}
     specialties={specialties||[]} loading={!teams||!areas||!products||!specialties}
     loadError={[teamsError,areasError,productsError,specialtiesError].filter(Boolean).join('، ')}
-    onClose={onClose} onSave={async payload=>{await post('/users',payload);done();}}/>;
+    onClose={onClose} onSave={async payload=>{
+      if(payload.role==='SALES_MANAGER')await post('/sales/accounts',{name:payload.name,username:payload.username,password:payload.password});
+      else await post('/users',payload);
+      done();}}/>;
 }
 function Users({refresh,done,canCreate,initialEditId=null,editorOnly=false}:Any){
   const {data,error}=useData('/users',refresh),{data:teams}=useData('/teams',refresh),
@@ -7719,10 +7733,10 @@ function Companies({refresh,done}:Any){
 }
 const menus:Record<string,Array<[string,string]>>={
   SUPER_ADMIN:[['companies','الشركات']],
-  SALES_MANAGER:[['sales','المبيعات']],
+  SALES_MANAGER:[['visits','زياراتي'],['sales','المبيعات']],
   COMPANY_ADMIN:[['dashboard','الرئيسية'],['governorates','المحافظات'],['teams','الفرق والمندوبون'],
     ['doctors','الأطباء'],['pharmacies','الصيدليات'],['hospitals','المشافي'],
-    ['coverage','التغطية'],['cycles','السايكل'],
+    ['coverage','التغطية'],['sales','المبيعات'],['cycles','السايكل'],
     ['settings','الإعدادات'],['access','الأدوار والموظفون'],
     ['users','المندوبون'],['products','المنتجات'],['areas','المناطق'],
     ['visits','الجولات'],['leaves','الإجازات'],['frequency','الإحصائيات'],

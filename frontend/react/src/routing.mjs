@@ -17,5 +17,5 @@ export function routePath(role,key,query={}){
 }
 
 export function homePath(role){
-  return routePath(role,role==='SUPER_ADMIN'?'companies':role==='SALES_MANAGER'?'sales':'dashboard');
+  return routePath(role,role==='SUPER_ADMIN'?'companies':role==='SALES_MANAGER'?'visits':'dashboard');
 }

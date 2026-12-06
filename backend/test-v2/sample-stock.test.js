@@ -117,6 +117,16 @@ test('sample stock transfers and tour consumption stay transactional',{
     assert.equal(empty.status,201,JSON.stringify(empty.data));
     assert.deepEqual(empty.data.targets[0].samples,[]);
     assert.equal(await quantity('REP',rep.id),2);
+    const pharmacy=await prisma.pharmacy.create({data:{companyId,areaId:area.id,name:'Stock Pharmacy'}});
+    const hospital=await prisma.hospital.create({data:{companyId,areaId:area.id,name:'Stock Hospital'}});
+    for(const [type,target] of [['PHARMACY',pharmacy],['HOSPITAL',hospital]]){
+      const payload={...round,clientVisitId:randomUUID(),type,targetIds:[target.id],
+        samplesByTarget:{[target.id]:[{productId:product.id,quantity:1}]}};
+      const response=await call('/visits','POST',payload,cookies.rep);
+      assert.equal(response.status,201,JSON.stringify(response.data));
+      assert.deepEqual(response.data.targets[0].samples,payload.samplesByTarget[target.id]);
+    }
+    assert.equal(await quantity('REP',rep.id),0);
   }finally{
     if(companyId){
       const where={companyId};
@@ -129,6 +139,8 @@ test('sample stock transfers and tour consumption stay transactional',{
       await prisma.repArea.deleteMany({where:{rep:{companyId}}});
       await prisma.user.deleteMany({where});
       await prisma.doctor.deleteMany({where});
+      await prisma.pharmacy.deleteMany({where});
+      await prisma.hospital.deleteMany({where});
       await prisma.product.deleteMany({where});
       await prisma.area.deleteMany({where});
       await prisma.team.deleteMany({where});

@@ -79,13 +79,6 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
       ...historyQuery,select:visitHistorySelect
     }));
     assert.deepEqual(selectedHistory.map(listVisit),fullHistory.map(listVisit));
-    const {readVisitHistory}=require('../src/visit-history');
-    const batchedHistory=await measure('batchedVisitHistoryMs',()=>readVisitHistory(prisma,historyQuery));
-    assert.deepEqual(batchedHistory,selectedHistory.map(listVisit));
-    assert.deepEqual(await readVisitHistory(prisma,{...historyQuery,where:{companyId:randomUUID()}}),[]);
-    const pageQuery={...historyQuery,skip:17,take:20};
-    assert.deepEqual(await readVisitHistory(prisma,pageQuery),
-      (await prisma.visit.findMany({...pageQuery,select:visitHistorySelect})).map(listVisit));
     console.log('MANDOB_VISIT_PROJECTION '+JSON.stringify({
       rows:selectedHistory.length,
       oldSerializedBytes:Buffer.byteLength(JSON.stringify(fullHistory)),

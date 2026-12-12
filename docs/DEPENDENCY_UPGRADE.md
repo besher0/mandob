@@ -1,0 +1,9 @@
+# Dependency upgrade evaluation
+
+Owner approved Prisma 7 and major dependency remediation on main. The active runtime is not changed by this experiment. No production DB connection, deployment or history rewrite is authorized.
+
+The dedicated compatibility workflow runs Prisma 7.10.1, spreadsheet dependency overrides, and both together in separate disposable PostgreSQL 17 jobs. It regenerates the lockfile in CI, validates/generates the client, applies existing migrations, runs the entire backend test suite including load tests, and audits each candidate. The existing CommonJS generated client is retained for the first compatibility stage; no SQL migration is added. A separate direct migration URL is optional for the eventual runtime.
+
+Candidates must be reviewed before adoption. The Excel experiment checks whether patched uuid, unzipper and glob versions preserve the existing workbook API. Cross-major glob API changes may require a different approach; a passing application test does not certify every ExcelJS API or dependency. Do not force npm audit fixes or adopt an unofficial fork without review. Candidate exports contain only source/configuration templates and package lockfiles, never environment values or database contents.
+
+Prisma 7 changes TLS and connection pool behavior. Compare production connection settings, Node version and Neon direct/pooled connections before authorized deployment; do not disable certificate validation to make an upgrade work.

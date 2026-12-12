@@ -1,0 +1,79 @@
+name: Dependency upgrade compatibility
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/dependency-compatibility.yml'
+      - 'scripts/prepare-dependency-candidate.cjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [prisma7, excel, combined]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: mandob
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: mandob_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mandob -d mandob_test"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    env:
+      DATABASE_URL: postgresql://mandob:test@localhost:5432/mandob_test?schema=public
+      DIRECT_DATABASE_URL: postgresql://mandob:test@localhost:5432/mandob_test?schema=public
+      WEB_ORIGIN: http://localhost:5173
+      RUN_DB_TESTS: "1"
+      RUN_PERF_TESTS: "1"
+      RUN_LOAD_TESTS: "1"
+      RUN_SUSTAINED_LOAD_TESTS: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare disposable candidate
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/mandob-upgrade"
+          cp -a backend "$RUNNER_TEMP/mandob-upgrade/backend"
+          cp -a frontend "$RUNNER_TEMP/mandob-upgrade/frontend"
+          node scripts/prepare-dependency-candidate.cjs "$RUNNER_TEMP/mandob-upgrade/backend" "$PROFILE"
+      - name: Resolve lockfile and install
+        run: |
+          cd "$RUNNER_TEMP/mandob-upgrade/backend"
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --no-audit --no-fund
+      - name: Validate generate and migrate isolated database
+        run: |
+          cd "$RUNNER_TEMP/mandob-upgrade/backend"
+          npx prisma validate
+          npx prisma generate
+          npx prisma migrate deploy
+      - name: Check and test candidate
+        run: |
+          cd "$RUNNER_TEMP/mandob-upgrade/backend"
+          npm run check
+          npm run test:coverage
+      - name: Export candidate files and lock for review
+        if: success()
+        run: |
+          cd "$RUNNER_TEMP/mandob-upgrade/backend"
+          node -e 'const fs=require("node:fs"); for(const p of ["package.json","package-lock.json","prisma/schema.prisma","prisma.config.js","src/auth.js","src/postgres-options.js"]){if(!fs.existsSync(p))continue; const b=fs.readFileSync(p).toString("base64"); console.log("CANDIDATE_FILE "+p+" "+b.length); for(let i=0;i<b.length;i+=4000)console.log("CANDIDATE_CHUNK "+b.slice(i,i+4000));console.log("CANDIDATE_END");}'
+      - name: Audit candidate (must remain visible)
+        if: success() || failure()
+        run: |
+          cd "$RUNNER_TEMP/mandob-upgrade/backend"
+          npm audit --json

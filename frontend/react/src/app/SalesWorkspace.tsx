@@ -8,4 +8,11 @@ function CompanySalesPage(props:React.ComponentProps<typeof LazyCompanySalesPage
   </React.Suspense>;
 }
 
-export {CompanySalesPage};
+const LazySalesManagerPage=React.lazy(()=>import('../SalesManagerPage'));
+function SalesManagerPage(props:React.ComponentProps<typeof LazySalesManagerPage>){
+  return <React.Suspense fallback={<div className="loading" role="status">جارٍ تحميل المبيعات...</div>}>
+    <LazySalesManagerPage {...props}/>
+  </React.Suspense>;
+}
+
+export {CompanySalesPage,SalesManagerPage};

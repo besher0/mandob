@@ -1,4 +1,5 @@
-import {SalesManagerIcon} from '../SalesManagerPage';
+import {SalesManagerIcon} from '../SalesManagerIcon';
+import '../sales-manager.css';
 import {useEffect,useState} from 'react';
 import {Outlet,useLocation,useNavigate} from 'react-router-dom';
 import {ThemeIcon as ManagerThemeIcon} from '../ManagerDashboardThemeIcon';

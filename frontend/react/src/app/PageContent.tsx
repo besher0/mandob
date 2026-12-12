@@ -1,4 +1,4 @@
-import SalesManagerPage from '../SalesManagerPage';
+import {SalesManagerPage} from './SalesWorkspace';
 import {useOutletContext,useSearchParams} from 'react-router-dom';
 import {Empty} from '../components/FormPrimitives';
 import type {RouteContext} from '../types/session';

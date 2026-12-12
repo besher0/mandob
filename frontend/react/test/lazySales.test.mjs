@@ -9,4 +9,8 @@ test('sales workspace is lazy-loaded only through a suspense boundary',()=>{
   assert.match(app,/React\.lazy\(\(\)=>import\('\.\.\/CompanySalesPage'\)\)/);
   assert.match(app,/<React\.Suspense[^>]*fallback=/);
   assert.match(app,/<LazyCompanySalesPage \{\.\.\.props\}\/>/);
+  assert.doesNotMatch(app,/import\s+SalesManagerPage\s+from/);
+  assert.doesNotMatch(app,/import[^\n]*from '\.\.\/SalesManagerPage'/);
+  assert.match(app,/React\.lazy\(\(\)=>import\('\.\.\/SalesManagerPage'\)\)/);
+  assert.match(app,/<LazySalesManagerPage \{\.\.\.props\}\/>/);
 });

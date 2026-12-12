@@ -105,6 +105,13 @@ test('sample stock transfers and tour consumption stay transactional',{
     assert.equal(await quantity('REP',rep.id),2);
     assert.equal(saved.data.products[0].quantity,3);
     assert.equal(saved.data.targets.find(t=>t.id===doctor.id).samples[0].quantity,2);
+    const history=await call('/visits','GET',null,cookies.rep);
+    assert.equal(history.status,200,JSON.stringify(history.data));
+    const historyRows=Array.isArray(history.data)?history.data:history.data.items;
+    const historyVisit=historyRows.find(v=>v.id===saved.data.id);
+    assert.ok(historyVisit,'Saved allocated visit must appear in history');
+    assert.deepEqual(historyVisit.targets.find(t=>t.id===doctor.id).samples,
+      saved.data.targets.find(t=>t.id===doctor.id).samples);
     assert.equal((await call('/visits','POST',allocated,cookies.rep)).status,200);
     assert.equal(await quantity('REP',rep.id),2);
     const swapped={...allocated,targetSamples:allocated.targetSamples.map((t,i)=>({

@@ -44,3 +44,7 @@ Coverage reports use Node's native coverage instrumentation and include executed
 ## Visit history benchmark decision
 
 The experimental two-query JSON aggregation path (83e4993) was functionally correct but slower in CI: 47.2 ms for 100 rows versus 11.6 ms for the existing narrow Prisma projection in the same run. Restore the original scoped Prisma read path, retain the independent Map-based product-name lookup, and keep load results observational. Do not retain a slower query solely to reduce the query count.
+
+## Expired session maintenance
+
+The API process prunes only expired session rows every 15 minutes using the existing expiresAt index, with at most four batches of 500 rows per run. It rechecks expiry on deletion, never overlaps runs, emits only an aggregate removed count or a generic failure message, and stops before Prisma disconnects. Active sessions, login expiry policy and audit records are unchanged. This is automatic on deployment of this code, not a production cleanup performed during CI. Test it against disposable PostgreSQL first.

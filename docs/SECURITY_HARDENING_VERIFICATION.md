@@ -1,6 +1,6 @@
-# Maintenance branch verification
+# Maintenance verification
 
-Scope: `refactor/security-hardening`. No production deployment, database changes, merge, or major dependency upgrades are authorized by this maintenance work.
+Original maintenance branch: `refactor/security-hardening`, subsequently merged into `main` with owner approval. Subsequent work targets `main`; production deployment, production database changes, major dependency upgrades and history rewriting still require separate approval.
 
 ## Verified baseline and improvements
 
@@ -20,3 +20,7 @@ Scope: `refactor/security-hardening`. No production deployment, database changes
 These are five affected package entries across two underlying advisories, not five independently demonstrated exploitable vulnerabilities in Mandob. Do not force npm audit fixes, suppress audit failures, or apply major transitive overrides without compatibility testing and explicit scope approval. Production reachability, actual resource consumption, repository history and deployment-specific controls are not certified by these tests.
 
 Prisma 7 migration should be evaluated on another branch with isolated PostgreSQL, compatibility checks for the CommonJS application and CLI, and complete migrations/tenant-isolation tests. An ExcelJS replacement or UUID upgrade must preserve spreadsheet import/export behavior, validation, and size limits. No production changes should occur during evaluation.
+
+## Merged-main verification
+
+Commit e227957 passed 92 backend tests, 149 frontend tests, frontend build, legacy visual checks, backup/recovery, frontend dependency audit and the tracked-artifact guard. The backend dependency audit and history review remain failing; these checks have not been disabled. See GitHub Actions run 48973083129. The score is not a security certification.

@@ -1,10 +1,10 @@
 # Production readiness runbook — review only
 
-This branch is not authorized for deployment. All CI database tests use disposable PostgreSQL; never point them at production or Neon.
+The merged main branch is not authorized for deployment merely by passing CI. All CI database tests use disposable PostgreSQL; never point them at production or Neon.
 
 ## Before deployment approval
 
-- Verify the PR diff, complete functional and visual tests, dependency audits, and historical-secret remediation. Do not treat passing unit tests as an independent security certification.
+- Verify the deployment diff, complete functional and visual tests, dependency audits, and historical-secret remediation. Do not treat passing unit tests as an independent security certification.
 - Review historical SQLite exposure privately. Rotate potentially reused credentials, take protected backups, coordinate any history rewrite across repository refs and clones, and obtain separate owner approval. Do not place the old archives or credentials into CI logs.
 - Confirm production Node version, HTTPS origin, reverse proxy, firewall, database connection limits, cookie flags, systemd user and filesystem permissions. Keep environment values and credentials outside Git. Set `TRUST_PROXY=1` only if exactly one trusted reverse proxy is enforced by network configuration.
 - Review server and database resource measurements from a representative staging environment, including network latency. Synthetic CI request bursts are not a production capacity guarantee.
@@ -16,7 +16,7 @@ This branch is not authorized for deployment. All CI database tests use disposab
 - `GET /healthz` checks PostgreSQL connectivity and is non-cacheable. Probe it through the intended reverse proxy from a trusted monitor. Track 5xx/429 responses, p95/p99 latency, CPU, RSS, DB pool saturation, disk space and backup success. Do not log request bodies, passwords, cookies or GPS data.
 - The API now drains HTTP requests before disconnecting Prisma. It has a 30-second shutdown deadline; configure the service manager stop timeout above that deadline and verify restart behavior in staging. A forced stop exits nonzero and may interrupt in-flight work.
 - Use a separate staging configuration and synthetic users. Test login/logout, role isolation, GPS capture, visit idempotency, Excel imports/exports, representative transfers and coverage attribution.
-- Keep rollback instructions aligned with schema compatibility. This maintenance work adds no migrations. If a future major update introduces schema changes, prove compatibility or restore procedures before rollout.
+- Keep rollback instructions aligned with schema compatibility. The merged main includes the 20261206180000_visit_target_samples migration from product work; compare all pending migrations against the actual deployed commit. Prove compatibility or restore procedures before rollout.
 
 ## Local verification and limitations
 
@@ -56,3 +56,7 @@ The four XLSX endpoints (doctor import preview, medical directory export, visit 
 ## Browser request lifecycle
 
 The shared JSON API client applies a 60-second timeout to fetch and body parsing, preserves caller cancellation, and never automatically retries writes. A timeout does not establish whether the server committed a mutation. The SPA request cache keeps identical in-flight requests coalesced until completion, starts its 20-second TTL on success, bounds pending entries and aborts cached requests on session clear. The login and successful logout transitions explicitly clear the cache. Binary downloads outside the JSON helper retain their existing behavior.
+
+## Test database safety
+
+Both backend npm test commands preload a shared safety guard before loading tests. Database-enabled runs require an explicit loopback PostgreSQL connection URL targeting mandob_test, with only allowlisted Prisma URL options; production mode and remote database URLs are refused. Unit-only runs replace the database URL with an unreachable loopback placeholder. This is a local-test safety boundary, not a guarantee against deliberately bypassing the npm commands or forwarding a loopback port to production. Never use such a tunnel during testing.

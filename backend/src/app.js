@@ -2,7 +2,11 @@
 const express=require('express');
 const {prisma,login,logout,authenticate,publicUser,MAX_GPS_ACCURACY_METERS}=require('./auth');
 const {registerRoutes}=require('./routes');
+const {createAuthenticatedRateLimit}=require('./api-rate-limit');
+const {createRequestMonitor}=require('./request-monitor');
+const requestMonitor=createRequestMonitor();
 const app=express();
+app.use(requestMonitor.middleware);
 app.disable('x-powered-by');
 app.set('trust proxy',process.env.TRUST_PROXY==='1' ? 1 : false);
 // Even rejected API requests (including preflight and malformed bodies) must not be cached.
@@ -39,6 +43,7 @@ app.get('/healthz',wrap(async(_req,res)=>{
 }));
 app.post('/api/login',wrap(login));
 app.use('/api',authenticate);
+app.use('/api',createAuthenticatedRateLimit());
 // Sales managers are never authorized on legacy medical/team/administrative API
 // routes. Their access is limited to the isolated sales namespace and session.
 app.use('/api',(req,res,next)=>{
@@ -79,4 +84,4 @@ app.use((err,_req,res,next)=>{
   }
   res.status(status).json({error:status<500?err.message:'حدث خطأ داخلي'});
 });
-module.exports={app};
+module.exports={app,requestMonitor};

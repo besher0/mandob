@@ -60,3 +60,7 @@ The shared JSON API client applies a 60-second timeout to fetch and body parsing
 ## Test database safety
 
 Both backend npm test commands preload a shared safety guard before loading tests. Database-enabled runs require an explicit loopback PostgreSQL connection URL targeting mandob_test, with only allowlisted Prisma URL options; production mode and remote database URLs are refused. Unit-only runs replace the database URL with an unreachable loopback placeholder. This is a local-test safety boundary, not a guarantee against deliberately bypassing the npm commands or forwarding a loopback port to production. Never use such a tunnel during testing.
+
+## CI code and permission checks
+
+`npm run check` automatically discovers JavaScript in backend src, scripts and test-v2 (including nested files), runs Node syntax checks without executing them, and fails if any file cannot be checked. CI workflows default to read-only repository permissions, do not persist checkout credentials, and use bounded job timeouts. Audit failures remain blocking, not suppressed.

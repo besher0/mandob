@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {createWindowLimiter,createAuthenticatedRateLimit}=require('../src/api-rate-limit');
+const {createWindowLimiter,createAuthenticatedRateLimit,createSourceRateLimit}=require('../src/api-rate-limit');
 test('rate limit isolates users and resets after the window',()=>{
   let t=0;
   const consume=createWindowLimiter({limit:2,windowMs:60000,now:()=>t});
@@ -39,4 +39,26 @@ test('authenticated middleware separates reads and writes and permits logout',()
   assert.equal(call('POST','/logout').next,true);
   assert.equal(call('POST','/visits','b').next,true);
   assert.throws(()=>createAuthenticatedRateLimit({env:{API_READ_RATE_LIMIT:'0'}}),/positive/);
+});
+
+test('source limit counts all API attempts before authentication and isolates IPs',()=>{
+  let t=0;
+  const middleware=createSourceRateLimit({env:{API_SOURCE_RATE_LIMIT:'4',API_LOGIN_SOURCE_RATE_LIMIT:'2'},now:()=>t});
+  function call(method,path,ip='192.0.2.1'){
+    const out={status:200,headers:{}};
+    const res={setHeader(k,v){out.headers[k]=v},status(v){out.status=v;return this},json(v){out.body=v;return this}};
+    middleware({method,path,ip,headers:{'x-forwarded-for':'untrusted'}},res,()=>{out.next=true});
+    return out;
+  }
+  assert.equal(call('OPTIONS','/login').next,true);
+  assert.equal(call('POST','/login').next,true);
+  assert.equal(call('POST','/LOGIN/').next,true);
+  assert.equal(call('POST','/login').status,429);
+  assert.equal(call('GET','/me').next,true);
+  const blocked=call('GET','/me');
+  assert.equal(blocked.status,429);
+  assert.equal(blocked.headers['Retry-After'],'60');
+  assert.equal(call('GET','/me','192.0.2.2').next,true);
+  t=60000;assert.equal(call('POST','/login').next,true);
+  assert.throws(()=>createSourceRateLimit({env:{API_SOURCE_RATE_LIMIT:'0'}}),/positive/);
 });

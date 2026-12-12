@@ -2,7 +2,7 @@
 const express=require('express');
 const {prisma,login,logout,authenticate,publicUser,MAX_GPS_ACCURACY_METERS}=require('./auth');
 const {registerRoutes}=require('./routes');
-const {createAuthenticatedRateLimit}=require('./api-rate-limit');
+const {createAuthenticatedRateLimit,createSourceRateLimit}=require('./api-rate-limit');
 const {createRequestMonitor}=require('./request-monitor');
 const requestMonitor=createRequestMonitor();
 const app=express();
@@ -32,6 +32,8 @@ app.use((req,res,next)=>{
   if(origin && (!expected || origin!==expected))return res.status(403).json({error:'Origin not allowed'});
   next();
 });
+// Reject excessive source traffic before parsing payloads or looking up sessions.
+app.use('/api',createSourceRateLimit());
 // Only leave submissions allow a small base64 attachment; all other routes stay at 128 KB.
 app.use('/api/leaves',express.json({limit:'3mb'}));
 app.use(express.json({limit:'128kb'}));

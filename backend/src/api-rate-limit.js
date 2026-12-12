@@ -50,4 +50,21 @@ function createAuthenticatedRateLimit({env=process.env,now}={}){
     return res.status(429).json({error:'طلبات كثيرة، حاول بعد قليل',code:'RATE_LIMITED'});
   };
 }
-module.exports={createWindowLimiter,createAuthenticatedRateLimit};
+// Source-level admission control runs before JSON parsing and session DB lookup.
+// Generous shared-IP defaults protect offices/NAT; stricter login limits include
+// successful and malformed attempts, in addition to the existing failure limiter.
+function createSourceRateLimit({env=process.env,now}={}){
+  const all=createWindowLimiter({limit:positiveInt(env.API_SOURCE_RATE_LIMIT,'API_SOURCE_RATE_LIMIT',12000),now});
+  const login=createWindowLimiter({limit:positiveInt(env.API_LOGIN_SOURCE_RATE_LIMIT,'API_LOGIN_SOURCE_RATE_LIMIT',180),now});
+  return (req,res,next)=>{
+    if(req.method==='OPTIONS')return next();
+    const key=req.ip||req.socket?.remoteAddress||'unknown';
+    const result=all(key);
+    const isLogin=req.method==='POST'&&/^\/login\/?$/i.test(req.path);
+    const decision=result.allowed&&isLogin?login(key):result;
+    if(decision.allowed)return next();
+    res.setHeader('Retry-After',String(decision.retryAfter));
+    return res.status(429).json({error:'طلبات كثيرة، حاول بعد قليل',code:'RATE_LIMITED'});
+  };
+}
+module.exports={createWindowLimiter,createAuthenticatedRateLimit,createSourceRateLimit};

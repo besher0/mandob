@@ -5,6 +5,7 @@ const {validId,formatDate}=require('./route-helpers');
 const {checkedInput}=require('./request-validation');
 const {canReadSubmittedReport,calculateRepReport}=require('./rep-report-service');
 const {visitReport,exportVisitsXlsx}=require('./report-service');
+const {withSpreadsheetWork}=require('./spreadsheet-limiter');
 
 function registerReportRoutes(route,auditWrite){
   route('get','/api/rep-report',async(req,res)=>{
@@ -95,8 +96,10 @@ function registerReportRoutes(route,auditWrite){
     res.json(await visitReport(req.user,req.query));
   });
   route('get','/api/reports/visits.xlsx',async(req,res)=>{
-    const report=await visitReport(req.user,req.query);
-    const data=await exportVisitsXlsx(report);
+    const {report,data}=await withSpreadsheetWork(async()=>{
+      const report=await visitReport(req.user,req.query);
+      return {report,data:await exportVisitsXlsx(report)};
+    });
     res.setHeader('Content-Type',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition',

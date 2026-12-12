@@ -3,14 +3,17 @@ const {prisma,HttpError,requireRole,companyId,asDate}=require('./auth');
 const {getFrequency,periodWindow}=require('./analytics-service');
 const {getAreaCoverage}=require('./area-coverage-service');
 const {exportFrequencyXlsx}=require('./report-service');
+const {withSpreadsheetWork}=require('./spreadsheet-limiter');
 const {validId,formatDate}=require('./route-helpers');
 
 // Read-only analytics endpoints, registered in their original order.
 function registerAnalyticsRoutes(route){
   route('get','/api/analytics/frequency.xlsx',async(req,res)=>{
-    const data=await getFrequency(req.user,{
-      period:req.query?.period||'cycle',onDate:req.query?.onDate});
-    const output=await exportFrequencyXlsx(data);
+    const output=await withSpreadsheetWork(async()=>{
+      const data=await getFrequency(req.user,{
+        period:req.query?.period||'cycle',onDate:req.query?.onDate});
+      return exportFrequencyXlsx(data);
+    });
     res.setHeader('Content-Type',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition','attachment; filename="mandob-frequency.xlsx"');

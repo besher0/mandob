@@ -48,3 +48,7 @@ The experimental two-query JSON aggregation path (83e4993) was functionally corr
 ## Expired session maintenance
 
 The API process prunes only expired session rows every 15 minutes using the existing expiresAt index, with at most four batches of 500 rows per run. It rechecks expiry on deletion, never overlaps runs, emits only an aggregate removed count or a generic failure message, and stops before Prisma disconnects. Active sessions, login expiry policy and audit records are unchanged. This is automatic on deployment of this code, not a production cleanup performed during CI. Test it against disposable PostgreSQL first.
+
+## Spreadsheet resource protection
+
+The four XLSX endpoints (doctor import preview, medical directory export, visit export, frequency export) share two concurrent processing slots per API process. Saturation returns a retryable 503 with Retry-After; failures release slots in finally. Existing file-size, row-count, validation and access rules are retained. The limit covers work after the raw import upload has been parsed, not network upload concurrency or response transmission. Configure reverse-proxy connection and upload limits separately. Team manager representative provisioning now uses the same bounded asynchronous password hash path as other administrative provisioning routes.

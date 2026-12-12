@@ -1,6 +1,7 @@
 'use strict';
 const {HttpError}=require('../auth');
 const {medicalDirectoryExport}=require('../report-service');
+const {withSpreadsheetWork}=require('../spreadsheet-limiter');
 const {ADMIN,onlyCompany}=require('../route-policy');
 
 function registerMedicalExportRoutes(route){
@@ -12,7 +13,7 @@ function registerMedicalExportRoutes(route){
     const archived=req.query?.includeArchived;
     if(archived!==undefined&&archived!=='true'&&archived!=='false')
       throw new HttpError(400,'قيمة الأرشفة غير صالحة');
-    const workbook=await medicalDirectoryExport(c,kind,archived==='true');
+    const workbook=await withSpreadsheetWork(()=>medicalDirectoryExport(c,kind,archived==='true'));
     res.setHeader('Content-Type',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition','attachment; filename="mandob-'+kind+'.xlsx"');

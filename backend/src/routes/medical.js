@@ -4,6 +4,7 @@ const {validId,requireCompany}=require('../route-helpers');
 const {cycleBounds}=require('../doctor-goal-service');
 const {teamRepCriteria,entityFilter,scopedDoctorFilter}=require('../medical-scope');
 const {previewDoctors,commitDoctors}=require('../doctor-import-service');
+const {withSpreadsheetWork}=require('../spreadsheet-limiter');
 const {checkedPatch,checkedInput}=require('../request-validation');
 const express=require('express');
 const {ADMIN,MANAGEMENT,grade,onlyCompany,auditWrite}=require('../route-policy');
@@ -105,7 +106,7 @@ function registerMedicalRoutes(route,app,wrap){
     express.raw({type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',limit:'5mb'}),
     wrap(async(req,res)=>{
       const c=onlyCompany(req,ADMIN);
-      res.json(await previewDoctors(c,req.body));
+      res.json(await withSpreadsheetWork(()=>previewDoctors(c,req.body)));
     }));
   route('post','/api/doctors/import/commit',async(req,res)=>{
     onlyCompany(req,ADMIN);

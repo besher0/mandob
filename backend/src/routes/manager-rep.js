@@ -1,5 +1,5 @@
 'use strict';
-const {prisma,HttpError,requireRole,companyId,asDate,requireString,safeInt,hashPassword,publicUser}=require('../auth');
+const {prisma,HttpError,requireRole,companyId,asDate,requireString,safeInt,hashPasswordAsync,publicUser}=require('../auth');
 const {validId,formatDate,requireCompany}=require('../route-helpers');
 const {teamRepCriteria,managerCanSeeRep}=require('../medical-scope');
 const {doctorTargetWhere}=require('../doctor-access');
@@ -73,7 +73,7 @@ function registerManagerRepRoutes(route){
       'specialtyMode','customSpecialties','teamId']);
     const name=requireString(req.body?.name,'اسم المندوب');
     const username=requireString(req.body?.username,'اسم المستخدم',150);
-    const passwordHash=hashPassword(req.body?.password);
+    const passwordHash=await hashPasswordAsync(req.body?.password);
     const dailyTarget=safeInt(req.body?.dailyTarget??8,'الهدف اليومي',1,100);
     const areaIds=safeList(req.body?.areaIds??[]);
     const options=parseRepOptions(req.body,'REP',teamId);

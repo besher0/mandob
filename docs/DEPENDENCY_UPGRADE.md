@@ -11,3 +11,7 @@ Prisma 7 changes TLS and connection pool behavior. Compare production connection
 ## First accepted candidate
 
 Job 150633890960 (run 48974880576) passed all 99 backend tests, including workbook import/export and tenant-isolation checks. Its npm audit reported eight affected entries, down from eleven: the uuid and unzipper direct advisories are absent; one legacy glob 7.2.3 remains under archiver-utils even though a second glob 14.0.6 is present. The exact candidate package.json and npm-generated package-lock.json are accepted on main; the full audit remains blocking. Further testing is required for archive-library paths outside Mandob's workbook usage. No production deployment took place.
+
+## Second candidate pass
+
+The next isolated profiles apply the patched glob version at its direct parent, archiver-utils, and resolve a fresh lockfile. A targeted archive test verifies glob expansion and ZIP generation in addition to the complete application suite; the lockfile must contain no legacy glob version. The previously accepted partial fixes remain active until a replacement is verified.

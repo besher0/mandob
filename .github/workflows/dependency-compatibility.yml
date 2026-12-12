@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/dependency-compatibility.yml'
       - 'scripts/prepare-dependency-candidate.cjs'
+      - 'scripts/check-archive-candidate.cjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [prisma7, excel, combined]
+        profile: [glob, combined-glob]
     services:
       postgres:
         image: postgres:17-alpine
@@ -56,6 +57,10 @@ jobs:
           cd "$RUNNER_TEMP/mandob-upgrade/backend"
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           npm ci --no-audit --no-fund
+      - name: Verify archive dependency compatibility
+        run: |
+          cd "$RUNNER_TEMP/mandob-upgrade/backend"
+          node "$GITHUB_WORKSPACE/scripts/check-archive-candidate.cjs" "$PWD"
       - name: Validate generate and migrate isolated database
         run: |
           cd "$RUNNER_TEMP/mandob-upgrade/backend"

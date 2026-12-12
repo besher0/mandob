@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const root=path.resolve(process.argv[2]||'');
 const profile=process.argv[3];
-if(process.env.GITHUB_ACTIONS!=='true'||!['prisma7','excel','combined'].includes(profile))
+if(process.env.GITHUB_ACTIONS!=='true'||!['prisma7','excel','combined','glob','combined-glob'].includes(profile))
   throw Error('Candidate preparation is restricted to CI');
 const expected=path.resolve(process.env.RUNNER_TEMP,'mandob-upgrade','backend');
 if(root!==expected)throw Error('Use the isolated candidate workspace');
@@ -21,7 +21,7 @@ function write(file,content){
   fs.writeFileSync(target,content);
 }
 const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
-if(profile!=='excel'){
+if(['prisma7','combined','combined-glob'].includes(profile)){
   if(pkg.dependencies['@prisma/client']!=='6.19.3')throw Error('Unexpected Prisma baseline');
   pkg.dependencies['@prisma/client']='7.10.1';
   pkg.dependencies['@prisma/adapter-pg']='7.10.1';
@@ -53,6 +53,13 @@ if(profile!=='prisma7'){
   // Keep the existing workbook API and validate cross-major transitive overrides
   // separately. Do not silently downgrade ExcelJS or install unofficial forks.
   pkg.overrides.exceljs={uuid:'11.1.1',unzipper:'0.12.5',glob:'14.0.6'};
+}
+if(['glob','combined-glob'].includes(profile)){
+  // npm retained one hoisted glob 7 despite the nested Excel override.
+  // Apply the override at its direct parent and resolve a new candidate lock.
+  delete pkg.overrides.exceljs.glob;
+  pkg.overrides['archiver-utils']={glob:'14.0.6'};
+  fs.unlinkSync(path.join(root,'package-lock.json'));
 }
 if(!Object.keys(pkg.overrides).length)delete pkg.overrides;
 fs.writeFileSync(path.join(root,'package.json'),JSON.stringify(pkg,null,2)+'\n');

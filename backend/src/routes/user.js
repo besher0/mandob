@@ -1,5 +1,5 @@
 'use strict';
-const {prisma,HttpError,companyId,scope,requireString,safeInt,hashPassword,publicUser}=require('../auth');
+const {prisma,HttpError,companyId,scope,requireString,safeInt,hashPasswordAsync,publicUser}=require('../auth');
 const {validId}=require('../route-helpers');
 const {checkedPatch,checkedInput}=require('../request-validation');
 const {ADMIN,MANAGEMENT,optionalPage,safeList,onlyCompany,auditWrite,parseRepOptions}=require('../route-policy');
@@ -64,7 +64,7 @@ function registerUserRoutes(route){
     if(!['REP','TEAM_MANAGER'].includes(role))throw new HttpError(400,'دور غير مسموح');
     const name=requireString(req.body?.name,'name');
     const username=requireString(req.body?.username,'username',150);
-    const passwordHash=hashPassword(req.body?.password);
+    const passwordHash=await hashPasswordAsync(req.body?.password);
     const areas=safeList(req.body?.areaIds||[]);
     if(role==='REP' && req.body?.teamIds!==undefined)
       throw new HttpError(400,'قائمة الفرق مخصصة لمدير الفريق');

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {spawnSync}=require('node:child_process');
 const os=require('node:os');
 const path=require('node:path');
-const {hashPassword,verifyPassword,verifyPasswordAsync,scope,validateLocation,asDate,safeInt,
+const {hashPassword,hashPasswordAsync,verifyPassword,verifyPasswordAsync,scope,validateLocation,asDate,safeInt,
   parseMaxGpsAccuracy}=require('../src/auth');
 
 const authPath=path.resolve(__dirname,'../src/auth.js');
@@ -29,6 +29,25 @@ test('asynchronous password verification preserves the existing scrypt hash form
   assert.equal(await verifyPasswordAsync('ChangeMeWith12Chars!',encoded),true);
   assert.equal(await verifyPasswordAsync('invalid',encoded),false);
   assert.equal(await verifyPasswordAsync('invalid','bad hash'),false);
+});
+test('asynchronous password creation retains salt, validation and compatibility',async()=>{
+  const password='ChangeMeWith12Chars!';
+  const a=await hashPasswordAsync(password);
+  const b=await hashPasswordAsync(password);
+  assert.notEqual(a,b);
+  assert.equal(verifyPassword(password,a),true);
+  assert.equal(await verifyPasswordAsync(password,b),true);
+  await assert.rejects(hashPasswordAsync('short'),{status:400});
+  await assert.rejects(hashPasswordAsync('a'.repeat(257)),{status:400});
+});
+test('password creation bounds concurrent expensive work and releases capacity',async()=>{
+  const password='ChangeMeWith12Chars!';
+  const first=hashPasswordAsync(password);
+  const second=hashPasswordAsync(password);
+  try{
+    await assert.rejects(hashPasswordAsync(password),{status:503});
+  }finally{await Promise.all([first,second]);}
+  assert.equal(await verifyPasswordAsync(password,await hashPasswordAsync(password)),true);
 });
 test('role based filters are scoped to company and team',()=>{
   const rep={id:'r1',companyId:'c1',role:'REP',teamId:'t1'};

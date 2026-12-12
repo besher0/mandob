@@ -1,6 +1,6 @@
 'use strict';
 // Sales data is company-owned and deliberately separate from medical REP visits.
-const {prisma,HttpError,requireRole,companyId,asDate,requireString,safeInt,hashPassword}=require('./auth');
+const {prisma,HttpError,requireRole,companyId,asDate,requireString,safeInt,hashPasswordAsync}=require('./auth');
 const {checkedInput}=require('./request-validation');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUSES=['PENDING','APPROVED','REJECTED'];
@@ -126,7 +126,7 @@ function registerSalesRoutes(app,wrap){
     const username=requireString(req.body.username,'اسم الدخول',80);
     if(!/^[A-Za-z0-9._-]{3,80}$/.test(username))
       throw new HttpError(400,'اسم الدخول يجب أن يكون بأحرف إنكليزية وأرقام');
-    const passwordHash=hashPassword(req.body.password);
+    const passwordHash=await hashPasswordAsync(req.body.password);
     const account=await prisma.$transaction(async tx=>{
       const user=await tx.user.create({data:{companyId:c,name,username,
         passwordHash,role:'SALES_MANAGER'},select:{id:true,name:true,username:true}});
@@ -143,7 +143,7 @@ function registerSalesRoutes(app,wrap){
       if(typeof req.body.active!=='boolean')throw new HttpError(400,'حالة الحساب غير صالحة');
       data.active=req.body.active;
     }
-    if(req.body.password!==undefined)data.passwordHash=hashPassword(req.body.password);
+    if(req.body.password!==undefined)data.passwordHash=await hashPasswordAsync(req.body.password);
     const account=await prisma.$transaction(async tx=>{
       const changed=await tx.user.updateMany({where:{id:accountId,companyId:c,role:'SALES_MANAGER'},
         data});

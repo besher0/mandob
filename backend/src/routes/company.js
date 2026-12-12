@@ -1,5 +1,5 @@
 'use strict';
-const {prisma,HttpError,requireRole,companyId,scope,visitScope,requireString,hashPassword,publicUser}=require('../auth');
+const {prisma,HttpError,requireRole,companyId,scope,visitScope,requireString,hashPasswordAsync,publicUser}=require('../auth');
 const {validId,requireCompany}=require('../route-helpers');
 const {repFilter,entityFilter,scopedDoctorFilter}=require('../medical-scope');
 const {checkedInput}=require('../request-validation');
@@ -27,7 +27,7 @@ function registerCompanyRoutes(route){
     const id=validId(req.params.id);
     const username=requireString(req.body?.username,'username',150);
     const name=requireString(req.body?.name,'name');
-    const passwordHash=hashPassword(req.body?.password);
+    const passwordHash=await hashPasswordAsync(req.body?.password);
     const company=await prisma.company.findUnique({where:{id}});
     if(!company)throw new HttpError(404,'الشركة غير موجودة');
     const u=await auditWrite(req.user,'CREATE','USER',v=>v.id,tx=>tx.user.create({

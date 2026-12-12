@@ -6,7 +6,7 @@ import {api} from './appData';
 
 // One cache per authenticated SPA. Login/logout clear it; refresh versions
 // isolate older views, including after a manager switches teams.
-const dataRequestCache=createRequestCache<unknown>(path=>api<unknown>(path));
+const dataRequestCache=createRequestCache<unknown>((path,signal)=>api<unknown>(path,{signal}));
 function cachedData(path:string,version:number|string){
   return dataRequestCache.get(path,version);
 }

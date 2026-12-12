@@ -80,3 +80,23 @@ test('API supports all RequestInit header shapes without overwriting explicit co
   await requestJson('/api/example',{method:'GET'});
   assert.equal(fetchMock.mock.calls.at(-1).arguments[1].headers.has('content-type'),false);
 });
+
+test('API times out pending fetches and never retries writes automatically',async t=>{
+  const mock=t.mock.method(globalThis,'fetch',async(_url,{signal})=>new Promise((_,reject)=>{
+    signal.addEventListener('abort',()=>reject(Error('abort')),{once:true});
+  }));
+  await assert.rejects(requestJson('/api/save',{method:'POST',body:'{}'},{},15),
+    error=>error instanceof ApiError&&error.code==='REQUEST_TIMEOUT');
+  assert.equal(mock.mock.calls.length,1);
+});
+test('API forwards caller cancellation and handles abort during JSON body reading',async t=>{
+  const external=new AbortController();
+  t.mock.method(globalThis,'fetch',async(_url,{signal})=>({
+    status:200,ok:true,json:()=>new Promise((_,reject)=>{
+      signal.addEventListener('abort',()=>reject(Error('abort')),{once:true});
+    })
+  }));
+  const pending=requestJson('/api/data',{signal:external.signal});
+  const check=assert.rejects(pending,error=>error instanceof ApiError&&error.code==='REQUEST_ABORTED');
+  await Promise.resolve();external.abort();await check;
+});

@@ -44,3 +44,35 @@ test('failed requests are retried instead of cached',async()=>{
   await assert.rejects(cache.get('/areas'),/offline/);
   assert.equal(await cache.get('/areas'),2);
 });
+
+test('slow pending requests stay coalesced and TTL starts on success',async()=>{
+  let time=0,calls=0,release;
+  const cache=createRequestCache(()=>{calls++;return new Promise(resolve=>{release=resolve;});},{ttlMs:20,now:()=>time});
+  const first=cache.get('/slow');
+  await Promise.resolve();
+  time=100;
+  assert.strictEqual(cache.get('/slow'),first);
+  assert.equal(calls,1);
+  release('done');assert.equal(await first,'done');
+  time=119;assert.strictEqual(cache.get('/slow'),first);
+  time=120;const next=cache.get('/slow');
+  await Promise.resolve();release('new');assert.equal(await next,'new');
+  assert.equal(calls,2);
+});
+test('pending capacity is bounded and clear aborts old session work',async()=>{
+  let calls=0;
+  const cache=createRequestCache((path,signal)=>new Promise((resolve,reject)=>{
+    calls++;
+    signal.addEventListener('abort',()=>reject(Error('aborted '+path)),{once:true});
+  }),{maxEntries:1});
+  const first=cache.get('/old');
+  const rejected=assert.rejects(first,/aborted/);
+  await Promise.resolve();
+  await assert.rejects(cache.get('/other'),/طلبات كثيرة/);
+  assert.equal(calls,1);
+  cache.clear();await rejected;
+  const second=cache.get('/new');
+  const secondRejected=assert.rejects(second,/aborted/);
+  await Promise.resolve();assert.equal(calls,2);
+  cache.clear();await secondRejected;
+});

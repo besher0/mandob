@@ -40,7 +40,7 @@ function RoutedApp(){
   }
   if(loading)return <div className="loading">جارٍ التحقق من الجلسة...</div>;
   if(!user)return <><Login onLogin={(next:User)=>{
-    setUser(next);setShellError('');navigate(homePath(next.role),{replace:true});
+    dataRequestCache.clear();setUser(next);setShellError('');navigate(homePath(next.role),{replace:true});
   }}/>{shellError&&<Notice kind="error">{shellError}</Notice>}</>;
   const pages=<AuthenticatedRoutes user={user} revision={revision} onLogout={logout}
     onRefresh={()=>setRevision(value=>value+1)}/>;

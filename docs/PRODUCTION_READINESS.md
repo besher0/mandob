@@ -52,3 +52,7 @@ The API process prunes only expired session rows every 15 minutes using the exis
 ## Spreadsheet resource protection
 
 The four XLSX endpoints (doctor import preview, medical directory export, visit export, frequency export) share two concurrent processing slots per API process. Saturation returns a retryable 503 with Retry-After; failures release slots in finally. Existing file-size, row-count, validation and access rules are retained. The limit covers work after the raw import upload has been parsed, not network upload concurrency or response transmission. Configure reverse-proxy connection and upload limits separately. Team manager representative provisioning now uses the same bounded asynchronous password hash path as other administrative provisioning routes.
+
+## Browser request lifecycle
+
+The shared JSON API client applies a 60-second timeout to fetch and body parsing, preserves caller cancellation, and never automatically retries writes. A timeout does not establish whether the server committed a mutation. The SPA request cache keeps identical in-flight requests coalesced until completion, starts its 20-second TTL on success, bounds pending entries and aborts cached requests on session clear. The login and successful logout transitions explicitly clear the cache. Binary downloads outside the JSON helper retain their existing behavior.

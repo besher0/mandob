@@ -7,3 +7,7 @@ The dedicated compatibility workflow runs Prisma 7.10.1, spreadsheet dependency 
 Candidates must be reviewed before adoption. The Excel experiment checks whether patched uuid, unzipper and glob versions preserve the existing workbook API. Cross-major glob API changes may require a different approach; a passing application test does not certify every ExcelJS API or dependency. Do not force npm audit fixes or adopt an unofficial fork without review. Candidate exports contain only source/configuration templates and package lockfiles, never environment values or database contents.
 
 Prisma 7 changes TLS and connection pool behavior. Compare production connection settings, Node version and Neon direct/pooled connections before authorized deployment; do not disable certificate validation to make an upgrade work.
+
+## First accepted candidate
+
+Job 150633890960 (run 48974880576) passed all 99 backend tests, including workbook import/export and tenant-isolation checks. Its npm audit reported eight affected entries, down from eleven: the uuid and unzipper direct advisories are absent; one legacy glob 7.2.3 remains under archiver-utils even though a second glob 14.0.6 is present. The exact candidate package.json and npm-generated package-lock.json are accepted on main; the full audit remains blocking. Further testing is required for archive-library paths outside Mandob's workbook usage. No production deployment took place.

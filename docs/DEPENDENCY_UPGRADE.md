@@ -15,3 +15,7 @@ Job 150633890960 (run 48974880576) passed all 99 backend tests, including workbo
 ## Second candidate pass
 
 The next isolated profiles apply the patched glob version at its direct parent, archiver-utils, and resolve a fresh lockfile. A targeted archive test verifies glob expansion and ZIP generation in addition to the complete application suite; the lockfile must contain no legacy glob version. The previously accepted partial fixes remain active until a replacement is verified.
+
+## Accepted archive dependency fix
+
+CI job 150635265468 passed archive glob expansion and ZIP generation, and 99/99 backend tests. Every glob in its npm lockfile is 14.0.6. Audit reports three high affected entries, all from the single remaining Prisma/deepmerge-ts advisory; zero moderate or critical entries. The exact tested package and lockfile are adopted on main. This verifies application and targeted archive compatibility, not every third-party API. Production has not been changed.

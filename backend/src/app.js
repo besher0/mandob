@@ -4,6 +4,7 @@ const {prisma,login,logout,authenticate,publicUser,MAX_GPS_ACCURACY_METERS}=requ
 const {registerRoutes}=require('./routes');
 const {createAuthenticatedRateLimit,createSourceRateLimit}=require('./api-rate-limit');
 const {createRequestMonitor}=require('./request-monitor');
+const {createHealthHandlers}=require('./health');
 const requestMonitor=createRequestMonitor();
 const app=express();
 app.use(requestMonitor.middleware);
@@ -38,11 +39,9 @@ app.use('/api',createSourceRateLimit());
 app.use('/api/leaves',express.json({limit:'3mb'}));
 app.use(express.json({limit:'128kb'}));
 const wrap=handler=>(req,res,next)=>Promise.resolve().then(()=>handler(req,res)).catch(next);
-app.get('/healthz',wrap(async(_req,res)=>{
-  res.setHeader('Cache-Control','no-store');
-  await prisma.$queryRaw`SELECT 1`;
-  res.json({status:'ok'});
-}));
+const health=createHealthHandlers({checkDatabase:()=>prisma.$queryRaw`SELECT 1`});
+app.get('/livez',health.live);
+app.get('/healthz',wrap(health.ready));
 app.post('/api/login',wrap(login));
 app.use('/api',authenticate);
 app.use('/api',createAuthenticatedRateLimit());

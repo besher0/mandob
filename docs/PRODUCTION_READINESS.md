@@ -64,3 +64,7 @@ Both backend npm test commands preload a shared safety guard before loading test
 ## CI code and permission checks
 
 `npm run check` automatically discovers JavaScript in backend src, scripts and test-v2 (including nested files), runs Node syntax checks without executing them, and fails if any file cannot be checked. CI workflows default to read-only repository permissions, do not persist checkout credentials, and use bounded job timeouts. Audit failures remain blocking, not suppressed.
+
+## HTTP startup and connection limits
+
+The server validates configuration before importing the application: production requires a canonical HTTPS WEB_ORIGIN (no trailing slash or path), a PostgreSQL DATABASE_URL, valid proxy flag and bounded port/timeouts. Invalid settings fail startup without echoing connection credentials. HOST is optional to preserve existing binding behavior; set HOST=127.0.0.1 only when the reverse proxy is on the same host. Node HTTP limits default to 15 seconds for headers, 120 seconds for receiving the entire request, 5 seconds keep-alive and 100 headers. These limits are not execution deadlines for database queries or handlers. Before deployment verify the actual service environment, HTTPS origin, Nginx routing and upload timeouts; do not assume production is already configured correctly.

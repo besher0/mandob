@@ -29,7 +29,9 @@ const visitHistorySelect={
   products:{select:{productId:true,quantity:true,product:{select:{name:true}}}}
 };
 function dateString(date){return date.toISOString().slice(0,10);}
-function listVisit(v){return {
+function listVisit(v){
+  const productNames=new Map((v.products||[]).map(link=>[link.productId,link.product?.name||null]));
+  return {
   id:v.id,repId:v.repId,repName:v.rep?.name,teamIdAtVisit:v.teamIdAtVisit,
   type:v.type,visitDate:dateString(v.visitDate),note:v.note||null,createdAt:v.createdAt,
   location:{latitude:v.latitude,longitude:v.longitude,accuracy:v.locationAccuracy,
@@ -40,7 +42,7 @@ function listVisit(v){return {
     areaIdAtVisit:t.areaIdAtVisit,areaNameAtVisit:t.areaAtVisit?.name||null,
     samples:Array.isArray(t.sampleQuantities)?t.sampleQuantities.map(item=>({
       id:item.productId,quantity:item.quantity,
-      name:v.products?.find(link=>link.productId===item.productId)?.product?.name||null
+      name:productNames.get(item.productId)||null
     })):null
   })),
   products:(v.products||[]).map(link=>({

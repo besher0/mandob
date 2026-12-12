@@ -1,6 +1,7 @@
 'use strict';
 const {prisma,HttpError,requireRole,visitScope,asDate,requireString,safeInt}=require('../auth');
-const {submitVisit,listVisit,visitHistorySelect}=require('../visit-service');
+const {submitVisit}=require('../visit-service');
+const {readVisitHistory}=require('../visit-history');
 const {validId,requireCompany}=require('../route-helpers');
 const {checkedInput}=require('../request-validation');
 
@@ -40,12 +41,12 @@ function registerVisitRoutes(route){
       if(from&&to&&from>to)throw new HttpError(400,'فترة الجولة غير صحيحة');
       where.visitDate={...(from?{gte:from}:{}),...(to?{lte:to}:{})};
     }
-    const visits=await prisma.visit.findMany({
+    const visits=await readVisitHistory(prisma,{
       where,
       orderBy:[{visitDate:'desc'},{createdAt:'desc'},{id:'desc'}],
-      skip:offset,take,select:visitHistorySelect
+      skip:offset,take
     });
-    res.json(visits.map(listVisit));
+    res.json(visits);
   });
   route('post','/api/visits',async(req,res)=>{
     requireRole(req.user,['REP']);

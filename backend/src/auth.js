@@ -30,7 +30,26 @@ function validatePassword(password) {
     throw new HttpError(400, 'كلمة المرور يجب أن تكون 12 محرفاً على الأقل');
 }
 function encodePasswordHash(salt,digest) {
-  return 'scrypt$16384$8$1
+  return ['scrypt','16384','8','1',salt.toString('hex'),digest.toString('hex')].join('$');
+}
+function hashPassword(password) {
+  validatePassword(password);
+  const salt=crypto.randomBytes(16);
+  return encodePasswordHash(salt,crypto.scryptSync(password,salt,64,SCRYPT_OPTIONS));
+}
+// Prevent account provisioning from blocking the event loop or queuing unlimited work.
+const MAX_CONCURRENT_PASSWORD_HASHES=2;
+let activePasswordHashes=0;
+async function hashPasswordAsync(password) {
+  validatePassword(password);
+  if(activePasswordHashes>=MAX_CONCURRENT_PASSWORD_HASHES)
+    throw new HttpError(503,'الخادم مشغول، أعد المحاولة بعد لحظات');
+  activePasswordHashes++;
+  try {
+    const salt=crypto.randomBytes(16);
+    return encodePasswordHash(salt,await scrypt(password,salt,64,SCRYPT_OPTIONS));
+  } finally { activePasswordHashes--; }
+}
 
 function passwordHashParts(password,encoded) {
   if(typeof password!=='string'||typeof encoded!=='string')return null;

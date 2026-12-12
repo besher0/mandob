@@ -1,6 +1,9 @@
 'use strict';
 require('dotenv').config();
 const crypto = require('node:crypto');
+const {promisify}=require('node:util');
+const scrypt=promisify(crypto.scrypt);
+const SCRYPT_OPTIONS={N:16384,r:8,p:1,maxmem:64*1024*1024};
 const { PrismaClient } = require('@prisma/client');
 const {createLoginAttemptLimiter}=require('./login-attempts');
 const prisma = new PrismaClient();
@@ -18,23 +21,37 @@ const MAX_GPS_ACCURACY_METERS=parseMaxGpsAccuracy();
 const identityAttempts=createLoginAttemptLimiter();
 // Throttle username rotation from one source as well as repeated guesses for one account.
 const sourceAttempts=createLoginAttemptLimiter({maxFailures:50});
+// Bound asynchronous authentication work instead of filling the worker queue.
+const activeLoginChecks=new Set();
+const MAX_CONCURRENT_LOGIN_CHECKS=4;
 
 function hashPassword(password) {
   if (typeof password !== 'string' || password.length < 12 || password.length > 256)
     throw new HttpError(400, 'كلمة المرور يجب أن تكون 12 محرفاً على الأقل');
   const salt = crypto.randomBytes(16);
-  const digest = crypto.scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+  const digest = crypto.scryptSync(password, salt, 64, SCRYPT_OPTIONS);
   return 'scrypt$16384$8$1$' + salt.toString('hex') + '$' + digest.toString('hex');
 }
 
-function verifyPassword(password, encoded) {
-  if (typeof password !== 'string' || typeof encoded !== 'string') return false;
-  const p = encoded.split('$');
-  if (p.length !== 6 || p[0] !== 'scrypt' || p[1] !== '16384' || p[2] !== '8' || p[3] !== '1' ||
-      !/^[0-9a-f]{32}$/.test(p[4]) || !/^[0-9a-f]{128}$/.test(p[5])) return false;
-  const expected = Buffer.from(p[5], 'hex');
-  const actual = crypto.scryptSync(password, Buffer.from(p[4], 'hex'), 64, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
-  return crypto.timingSafeEqual(expected, actual);
+function passwordHashParts(password,encoded) {
+  if(typeof password!=='string'||typeof encoded!=='string')return null;
+  const p=encoded.split('$');
+  if(p.length!==6||p[0]!=='scrypt'||p[1]!=='16384'||p[2]!=='8'||p[3]!=='1'||
+      !/^[0-9a-f]{32}$/.test(p[4])||!/^[0-9a-f]{128}$/.test(p[5]))return null;
+  return {salt:Buffer.from(p[4],'hex'),expected:Buffer.from(p[5],'hex')};
+}
+// Keep the synchronous helper for existing offline consumers and tests.
+function verifyPassword(password,encoded) {
+  const parts=passwordHashParts(password,encoded);
+  if(!parts)return false;
+  const actual=crypto.scryptSync(password,parts.salt,64,SCRYPT_OPTIONS);
+  return crypto.timingSafeEqual(parts.expected,actual);
+}
+async function verifyPasswordAsync(password,encoded) {
+  const parts=passwordHashParts(password,encoded);
+  if(!parts)return false;
+  const actual=await scrypt(password,parts.salt,64,SCRYPT_OPTIONS);
+  return crypto.timingSafeEqual(parts.expected,actual);
 }
 
 class HttpError extends Error {
@@ -128,7 +145,8 @@ async function authenticate(req,res,next) {
   try {
     const token = readToken(req);
     const session = token ? await prisma.authSession.findUnique({where:{tokenHash:hashToken(token)},
-      include:{user:{include:{managedTeams:{select:{teamId:true}}}}}}) : null;
+      select:{tokenHash:true,expiresAt:true,activeManagerTeamId:true,
+        user:{omit:{passwordHash:true},include:{managedTeams:{select:{teamId:true}}}}}}) : null;
     if (!session || session.expiresAt <= new Date() || !session.user.active) throw new HttpError(401,'يجب تسجيل الدخول');
     if(session.user.role==='TEAM_MANAGER'){
       const ids=session.user.managedTeams.map(link=>link.teamId);
@@ -151,24 +169,35 @@ async function login(req,res) {
   const password=req.body?.password;
   if(typeof password!=='string'||password.length>256)throw new HttpError(400,'بيانات تسجيل الدخول غير صحيحة');
   const source=String(req.ip),key=source+':'+username.toLowerCase(),now=Date.now();
-  if(!identityAttempts.allowed(key,now)||!sourceAttempts.allowed(source,now))
+  if(!identityAttempts.allowed(key,now)||!sourceAttempts.allowed(source,now)||
+      activeLoginChecks.size>=MAX_CONCURRENT_LOGIN_CHECKS||activeLoginChecks.has(key))
     throw new HttpError(429,'محاولات كثيرة؛ حاول لاحقاً');
-  const user=await prisma.user.findUnique({where:{username}});
-  if(!user?.active || !verifyPassword(password,user.passwordHash)){
-    identityAttempts.failed(key,now);
-    sourceAttempts.failed(source,now);
-    throw new HttpError(401,'اسم المستخدم أو كلمة المرور غير صحيحة');
-  }
-  identityAttempts.succeeded(key);
-  const token=crypto.randomBytes(32).toString('hex');
-  // Session creation and security audit must succeed or fail together.
-  await prisma.$transaction(async(tx)=>{
-    await tx.authSession.create({data:{tokenHash:hashToken(token),userId:user.id,expiresAt:new Date(now+TTL_MS)}});
-    await tx.auditLog.create({data:{companyId:user.companyId||null,actorId:user.id,
-      action:'LOGIN',entity:'SESSION'}});
-  });
-  setCookie(res,token);
-  res.json({user:publicUser(user)});
+  activeLoginChecks.add(key);
+  try{
+    const user=await prisma.user.findUnique({where:{username}});
+    // Unknown or inactive accounts still do equivalent password work.
+    const dummyHash='scrypt$16384$8$1$'+'0'.repeat(32)+'$'+'0'.repeat(128);
+    const matches=await verifyPasswordAsync(password,user?.active?user.passwordHash:dummyHash);
+    const checkedAt=Date.now();
+    // Other concurrent identities from the same source may have hit its limit.
+    if(!identityAttempts.allowed(key,checkedAt)||!sourceAttempts.allowed(source,checkedAt))
+      throw new HttpError(429,'محاولات كثيرة؛ حاول لاحقاً');
+    if(!user?.active||!matches){
+      identityAttempts.failed(key,checkedAt);
+      sourceAttempts.failed(source,checkedAt);
+      throw new HttpError(401,'اسم المستخدم أو كلمة المرور غير صحيحة');
+    }
+    identityAttempts.succeeded(key);
+    const token=crypto.randomBytes(32).toString('hex');
+    // Session creation and security audit must succeed or fail together.
+    await prisma.$transaction(async(tx)=>{
+      await tx.authSession.create({data:{tokenHash:hashToken(token),userId:user.id,expiresAt:new Date(now+TTL_MS)}});
+      await tx.auditLog.create({data:{companyId:user.companyId||null,actorId:user.id,
+        action:'LOGIN',entity:'SESSION'}});
+    });
+    setCookie(res,token);
+    res.json({user:publicUser(user)});
+  }finally{activeLoginChecks.delete(key);}
 }
 async function logout(req,res) {
   await prisma.$transaction(async(tx)=>{
@@ -182,6 +211,6 @@ async function logout(req,res) {
   res.json({success:true});
 }
 
-module.exports={prisma,login,logout,authenticate,hashPassword,verifyPassword,
+module.exports={prisma,login,logout,authenticate,hashPassword,verifyPassword,verifyPasswordAsync,
   HttpError,requireRole,companyId,scope,visitScope,asDate,requireString,safeInt,validateLocation,publicUser,
   parseMaxGpsAccuracy,MAX_GPS_ACCURACY_METERS};

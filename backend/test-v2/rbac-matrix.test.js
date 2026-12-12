@@ -106,9 +106,9 @@ const matrix=[
 test('v2 API route inventory and role/tenant authorization matrix',{
   skip:process.env.RUN_DB_TESTS!=='1',timeout:180000
 },async()=>{
-  const routes=fs.readFileSync(path.join(__dirname,'../src/routes.js'),'utf8');
+  const {readRouteSources}=require('./route-sources');
   const stockRoutes=fs.readFileSync(path.join(__dirname,'../src/sample-stock-service.js'),'utf8');
-  const registered=new Set([...(routes+'\n'+stockRoutes).matchAll(/route\('(get|post|patch|put|delete)','(\/api\/[^']+)'/g)]
+  const registered=new Set([...(readRouteSources()+'\n'+stockRoutes).matchAll(/route\('(get|post|patch|put|delete)','(\/api\/[^']+)'/g)]
     .map(match=>match[1].toUpperCase()+' '+match[2]));
   for(const kind of ['doctors','pharmacies','hospitals'])
     registered.add('PATCH /api/'+kind+'/:id');
@@ -703,14 +703,16 @@ test('v2 API route inventory and role/tenant authorization matrix',{
       '&to=2026-11-20&areaId='+a1.id+'&type=DOCTOR&search=Manager',
       'GET',null,cookies.M);
     assert.equal(filteredExcel.status,200,JSON.stringify(filteredExcel.data));
+    // Company admins may read one entity, never the unbounded manager list.
     assert.equal((await call('/api/manager/medical-stats?kind=doctors',
-      'GET',null,cookies.A)).status,403,'Company admin cannot request unrestricted medical statistics');
-    const companyMedicalStats=await call('/api/manager/medical-stats?kind=doctors&entityId='+doctor.id,'GET',null,cookies.A);
-    assert.equal(companyMedicalStats.status,200,JSON.stringify(companyMedicalStats.data));
-    assert.equal(companyMedicalStats.data.length,1);
-    assert.equal(companyMedicalStats.data[0].id,doctor.id);
-    assert.equal((await call('/api/manager/medical-stats?kind=doctors&entityId='+foreignDoctor.id,
-      'GET',null,cookies.A)).status,404,'Company admin must not read foreign medical statistics');
+      'GET',null,cookies.A)).status,403);
+    const companyMedicalStats='/api/manager/medical-stats?kind=doctors&entityId=';
+    const companyDetail=await call(companyMedicalStats+doctor.id,'GET',null,cookies.A);
+    assert.equal(companyDetail.status,200);
+    assert.deepEqual(companyDetail.data.map(row=>row.id),[doctor.id]);
+    assert.equal((await call(companyMedicalStats+foreignDoctor.id,'GET',null,cookies.A)).status,404);
+    assert.equal((await call(companyMedicalStats+doctor.id,'GET',null,loginB.cookie)).status,404);
+    assert.equal((await call(companyMedicalStats+doctor.id,'GET',null,cookies.R)).status,403);
     assert.equal((await call('/api/manager/areas/'+managedAreaId+'/performance',
       'GET',null,loginB.cookie)).status,403);
 

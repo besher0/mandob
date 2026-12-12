@@ -1,0 +1,25 @@
+# Production readiness runbook — review only
+
+This branch is not authorized for deployment. All CI database tests use disposable PostgreSQL; never point them at production or Neon.
+
+## Before deployment approval
+
+- Verify the PR diff, complete functional and visual tests, dependency audits, and historical-secret remediation. Do not treat passing unit tests as an independent security certification.
+- Review historical SQLite exposure privately. Rotate potentially reused credentials, take protected backups, coordinate any history rewrite across repository refs and clones, and obtain separate owner approval. Do not place the old archives or credentials into CI logs.
+- Confirm production Node version, HTTPS origin, reverse proxy, firewall, database connection limits, cookie flags, systemd user and filesystem permissions. Keep environment values and credentials outside Git. Set `TRUST_PROXY=1` only if exactly one trusted reverse proxy is enforced by network configuration.
+- Review server and database resource measurements from a representative staging environment, including network latency. Synthetic CI request bursts are not a production capacity guarantee.
+- Verify restorable database backups and conduct a restore drill into a separate database. A backup existing alone is not proof of recovery.
+- Record the currently deployed commit, artifacts, deployment steps and rollback owner. Do not run any migration or deploy until explicitly approved.
+
+## Operational checks
+
+- `GET /healthz` checks PostgreSQL connectivity and is non-cacheable. Probe it through the intended reverse proxy from a trusted monitor. Track 5xx/429 responses, p95/p99 latency, CPU, RSS, DB pool saturation, disk space and backup success. Do not log request bodies, passwords, cookies or GPS data.
+- The API now drains HTTP requests before disconnecting Prisma. It has a 30-second shutdown deadline; configure the service manager stop timeout above that deadline and verify restart behavior in staging. A forced stop exits nonzero and may interrupt in-flight work.
+- Use a separate staging configuration and synthetic users. Test login/logout, role isolation, GPS capture, visit idempotency, Excel imports/exports, representative transfers and coverage attribution.
+- Keep rollback instructions aligned with schema compatibility. This maintenance work adds no migrations. If a future major update introduces schema changes, prove compatibility or restore procedures before rollout.
+
+## Local verification and limitations
+
+Run `npm ci`, `npm run check`, and `npm run test:coverage` in backend; run `npm ci`, `npm run test:coverage`, and `npm run build` in frontend/react. Database tests are opt-in. The HTTP load stage requires `RUN_PERF_TESTS=1` and `RUN_LOAD_TESTS=1`, a loopback PostgreSQL URL named `mandob_test`, and a non-production environment. It seeds synthetic records and measures simultaneous read bursts under a single authenticated session. With `RUN_SUSTAINED_LOAD_TESTS=1`, it also creates 250 distinct synthetic admin accounts/sessions and runs bounded, approximately five-second read stages at 50, 100 and 250 concurrent virtual users (maximum 20 requests per user per stage). The client and API run in the same process, and the reported CPU/RSS include both. These short read-only stages do not establish production capacity or write throughput. All performance fixtures require the loopback `mandob_test` database, even when HTTP load is disabled.
+
+Coverage reports use Node's native coverage instrumentation and include executed backend src/**/*.js and frontend src/**/*.mjs modules only, excluding test files. Unloaded files are not included. Frontend numbers describe the modules executed by Node tests, not complete rendered TSX/browser coverage. Browser smoke tests separately exercise the existing role screens. No arbitrary coverage threshold is imposed before an accurate baseline exists.

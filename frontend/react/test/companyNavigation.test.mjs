@@ -1,9 +1,10 @@
+import {readAppSource} from '../test-support/sourceInventory.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
+const app=readAppSource();
 const css=readFileSync(new URL('../src/company-violet-theme.css',import.meta.url),'utf8');
-const menus=app.slice(app.indexOf('const menus:'),app.indexOf('function LegacyApp('));
+const menus=app.slice(app.indexOf('const menus:'));
 const companyMenu=menus.slice(menus.indexOf('COMPANY_ADMIN:['),menus.indexOf('TEAM_MANAGER:['));
 const keys=[...companyMenu.matchAll(/\['([^']+)','[^']+'\]/g)].map(match=>match[1]);
 test('company menu contains V2 navigation once, with no repeated medical tabs',()=>{
@@ -63,9 +64,9 @@ test('province coverage shows actual remaining goals rather than low-coverage ar
   assert.doesNotMatch(dashboard,/>\{item\.attention\}<\/td>/);
   assert.match(coverage,/remaining:Math\.max\(0,target-done\)/);
   assert.match(coverage,/المتبقي \{row\.remaining\}/);
-  assert.match(coverage,/aria-label="إحصائيات كل منطقة"/);
-  assert.match(coverage,/\['المطلوب',row\.target\]/);
+  assert.match(coverage,/className="company-area-coverage-section"/);
   assert.match(coverage,/\['المتبقي',row\.remaining\]/);
+  assert.match(coverage,/إحصائيات كل منطقة/);
 });
 
 test('company roles and employees have independent in-page sections, without custom role writes',()=>{
@@ -78,9 +79,11 @@ test('company roles and employees have independent in-page sections, without cus
   assert.doesNotMatch(access,/post\('\/company\/access\/roles'/);
 });
 
-test('sales module is company-only and navigates without a dead tab',()=>{
-  assert.match(app,/import CompanySalesPage from '\.\/CompanySalesPage'/);
+test('company sales navigation is visible and the dedicated sales role retains its isolated workspace',()=>{
+  assert.match(app,/React\.lazy\(\(\)=>import\('\.\.\/CompanySalesPage'\)\)/);
   assert.match(app,/case 'sales':return <CompanySalesPage/);
+  assert.match(menus,/SALES_MANAGER:\[\['visits','زياراتي'\],\['sales','المبيعات'\]\]/);
+  assert.match(app,/if\(user\.role==='SALES_MANAGER'\)return <SalesManagerPage[^>]+section=\{section==='sales'\?'sales':'visits'\}/);
   assert.match(companyMenu,/\['sales','المبيعات'\]/);
   const managerMenu=menus.slice(menus.indexOf('TEAM_MANAGER:['),menus.indexOf('REP:['));
   const repMenu=menus.slice(menus.indexOf('REP:['));

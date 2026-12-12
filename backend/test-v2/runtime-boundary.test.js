@@ -15,7 +15,7 @@ test('active v2 startup and build cannot fall back to legacy SQLite entrypoints'
   assert.match(entry,/require\(['"]\.\/app['"]\)/);
   const app=fs.readFileSync(path.join(root,'src/app.js'),'utf8');
   assert.match(app,/require\(['"]\.\/routes['"]\)/);
-  const files=fs.readdirSync(path.join(root,'src')).filter(f=>f.endsWith('.js'));
+  const files=fs.readdirSync(path.join(root,'src'),{recursive:true}).filter(f=>f.endsWith('.js'));
   for(const file of files){
     const source=fs.readFileSync(path.join(root,'src',file),'utf8');
     assert.doesNotMatch(source,/require\(['"]\.\.\/(?:database|server)\.js['"]\)/,

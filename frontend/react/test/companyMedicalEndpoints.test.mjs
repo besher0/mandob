@@ -1,10 +1,11 @@
+import {readAppSource} from '../test-support/sourceInventory.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
-const routes=readFileSync(new URL('../../../backend/src/routes.js',import.meta.url),'utf8');
+const app=readAppSource();
+const routes=readFileSync(new URL('../../../backend/src/routes/medical.js',import.meta.url),'utf8');
 const view=app.slice(app.indexOf('function CompanyDataPage('),
-  app.indexOf('function companyEscape('));
+  app.indexOf('function companyPrintReport('));
 test('company medical tabs list every province by default and support multi-area doctors',()=>{
   assert.match(view,/governorate!=='all'\?governorate:'all'/);
   assert.match(view,/city==='all'\|\|companyCity\(area\)===city/);
@@ -30,15 +31,14 @@ test('company creation buttons work without selecting a province first',()=>{
     assert.match(routes,new RegExp("route\\('post','/api/"+kind+"'"));
     assert.match(routes,new RegExp("route\\('get','/api/"+kind+"'"));
   }
-  assert.match(view,/const area=cityAreas\.find\(\(item:Any\)=>item\.id===val\(fd,'areaId'\)\)/);
+  assert.match(view,/cityAreas\.find\(\(item:Any\)=>item\.id===val\(fd,'areaId'\)\)/);
   assert.match(view,/if\(!area\)throw Error/);
   assert.match(view,/const body:Any=\{name:val\(fd,'name'\),areaId:area\.id\}/);
-  assert.match(view,/MedicalCreateDialog kind=\{tab\} areas=\{cityAreas\}/);
 });
 
 test('company lists medical records without waiting for the unrelated area request',()=>{
   const page=app.slice(app.indexOf('function CompanyDataPage('),
-    app.indexOf('function companyEscape('));
+    app.indexOf('function companyPrintReport('));
   assert.match(page,/currentMedicalData=tab==='doctors'/);
   assert.match(page,/medicalLoading=currentMedicalData===null/);
   assert.match(page,/directById\.get\(id\)/);

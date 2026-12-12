@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react';
 import './company-sales.css';
+import {requestJson} from './utils/api.mjs';
 
 type Row=Record<string,any>;
 type Choice={id:string,name:string,provinceId?:string,type?:string};
@@ -12,13 +13,12 @@ const draftOrder=()=>({clientRef:crypto.randomUUID(),provinceId:'',targetType:'P
   notes:'',items:[blankItem()]});
 const emptyOptions:SalesOptions={provinces:[],products:[],agents:[],targets:[]};
 async function salesApi(path:string,method='GET',payload?:unknown){
-  let response:Response;
-  try{response=await fetch('/api/sales'+path,{credentials:'include',method,
-    ...(payload===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})});}
-  catch{throw new Error('تعذّر الاتصال بالخادم. تحقق من الاتصال ثم أعد المحاولة.');}
-  const body=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(body.error||'تعذّر تنفيذ العملية');
-  return body;
+  try{
+    return await requestJson('/api/sales'+path,{
+      method,...(payload===undefined?{}:{body:JSON.stringify(payload)})
+    },{networkError:'تعذّر الاتصال بالخادم. تحقق من الاتصال ثم أعد المحاولة.',
+      httpError:'تعذّر تنفيذ العملية'});
+  }catch(error:any){throw new Error(error.message);}
 }
 const fmt=(value:unknown)=>Number(value||0).toLocaleString('ar-SY',{maximumFractionDigits:2});
 const statuses:Record<string,string>={PENDING:'بانتظار المراجعة',APPROVED:'مقبول',REJECTED:'مرفوض'};

@@ -1,3 +1,4 @@
+import {readAppSource} from '../test-support/sourceInventory.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fetchAllMedicalPages,medicalPageUrl,MEDICAL_PAGE_SIZE} from '../src/medicalPages.mjs';
@@ -55,7 +56,7 @@ test('duplicate rows and record limits fail visibly rather than undercounting',a
 });
 
 test('all affected REP/company surfaces call the complete loader',()=>{
-  const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
+  const app=readAppSource();
   assert.match(app,/function useCompleteMedicalDirectory/);
   assert.match(app,/fetchAllMedicalPages\(pagePath=>api\(pagePath,\{signal:controller\.signal\}\),path\)/);
   const rep=app.slice(app.indexOf('function RepMedicalDirectory('),app.indexOf('function TeamManagerPageHead('));

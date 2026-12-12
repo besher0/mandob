@@ -15,6 +15,19 @@ const include={
   }},
   products:{select:{productId:true,quantity:true,product:{select:{id:true,name:true}}}}
 };
+// Read-only history needs exactly the fields emitted by listVisit.
+// Submission/replay keeps the original include, including ownership fields.
+const visitHistorySelect={
+  id:true,repId:true,teamIdAtVisit:true,type:true,visitDate:true,note:true,createdAt:true,
+  latitude:true,longitude:true,locationAccuracy:true,locationCapturedAt:true,
+  rep:{select:{name:true}},
+  targets:{select:{
+    doctorId:true,pharmacyId:true,hospitalId:true,areaIdAtVisit:true,sampleQuantities:true,
+    doctor:{select:{name:true}},pharmacy:{select:{name:true}},
+    hospital:{select:{name:true}},areaAtVisit:{select:{name:true}}
+  }},
+  products:{select:{productId:true,quantity:true,product:{select:{name:true}}}}
+};
 function dateString(date){return date.toISOString().slice(0,10);}
 function listVisit(v){return {
   id:v.id,repId:v.repId,repName:v.rep?.name,teamIdAtVisit:v.teamIdAtVisit,
@@ -182,4 +195,4 @@ async function submitVisit(user,input){
     throw err;
   }
 }
-module.exports={submitVisit,listVisit,include};
+module.exports={submitVisit,listVisit,include,visitHistorySelect};

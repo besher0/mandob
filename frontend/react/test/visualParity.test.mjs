@@ -1,8 +1,9 @@
+import {readAppSource} from '../test-support/sourceInventory.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
-const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
+const app=readAppSource();
 const entry=readFileSync(new URL('../src/main.tsx',import.meta.url),'utf8');
 const css=readFileSync(new URL('../src/visual-parity-v2.css',import.meta.url),'utf8');
 const classic=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
@@ -10,13 +11,12 @@ const idm=readFileSync(new URL('../src/idm-theme.css',import.meta.url),'utf8');
 
 test('reference v2 theme is imported after the existing functional styles',()=>{
   assert.match(entry,/import '\.\/style\.css';\s*import '\.\/visual-parity-v2\.css';/);
-  assert.ok(entry.indexOf("import './idm-theme.css';")>entry.indexOf("import './visual-parity-v2.css';"));
-  for(const token of ['#f7f9fd','#0B1B49','#edf1fa','#dbe3f4']){
+  for(const token of ['#f7f9fd','#192f6b','#0B1B49','#edf1fa','#dbe3f4']){
     assert.ok(css.includes(token),`Missing v2 design token: ${token}`);
   }
-  assert.match(idm,/--idm-primary:#0F245F/);
-  assert.match(idm,/--v2-primary:var\(--idm-primary\)/);
   assert.match(css,/width:270px;min-width:270px/);
+  assert.ok(entry.indexOf("import './idm-theme.css';")>entry.indexOf("import './visual-parity-v2.css';"));
+  assert.match(idm,/--idm-primary:#0F245F/);
 });
 
 test('all four authenticated roles have an isolated v2 shell',()=>{

@@ -14,3 +14,9 @@ backend/uploads/
 coverage/
 dist/
 **/dist/
+
+# Generated legacy-import artifacts may contain personal data or credentials.
+*.credentials.csv
+mandob_neon_import.sql
+mandob_neon_import_archive.sql
+mandob_neon_import.report.json

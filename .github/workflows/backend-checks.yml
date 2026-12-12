@@ -4,6 +4,25 @@ on:
     branches: [main]
   pull_request:
 jobs:
+  import-artifact-guard:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check-import-artifacts.py
+  import-history-review:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 scripts/check-import-history.py
   backend:
     runs-on: ubuntu-latest
     services:
@@ -26,17 +45,19 @@ jobs:
       WEB_ORIGIN: http://localhost:5173
       RUN_DB_TESTS: "1"
       RUN_PERF_TESTS: "1"
+      RUN_LOAD_TESTS: "1"
+      RUN_SUSTAINED_LOAD_TESTS: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npx prisma validate
       - run: npx prisma generate
       - run: npx prisma migrate deploy
       - run: npm run check
-      - run: npm test
+      - run: npm run test:coverage
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -47,9 +68,29 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:coverage
       - run: npm run build
-      - run: npm test
+        if: success() || failure()
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        directory: [backend, frontend/react]
+    defaults:
+      run:
+        working-directory: ${{ matrix.directory }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm outdated --json || test $? -eq 1
+      - run: npm audit --json
+        if: success() || failure()
 
   visual-legacy:
     runs-on: ubuntu-latest
@@ -61,7 +102,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: git fetch --no-tags --depth=1 origin 69eca28685788dc574ccc340e2285624d568ea56
         working-directory: .
       - run: npm install --no-save playwright

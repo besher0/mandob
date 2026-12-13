@@ -6,6 +6,7 @@ on:
       - '.github/workflows/isolated-load.yml'
       - 'backend/test-v2/isolated-load-server.js'
       - 'backend/test-v2/load-server-child.js'
+      - 'backend/test-v2/paced-load-soak.js'
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,6 +14,10 @@ jobs:
   diagnose:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [burst, soak]
     services:
       postgres:
         image: postgres:17-alpine
@@ -37,6 +42,7 @@ jobs:
       RUN_LOAD_TESTS: "1"
       RUN_SUSTAINED_LOAD_TESTS: "1"
       RUN_ISOLATED_LOAD_TESTS: "1"
+      RUN_SOAK_TESTS: ${{ matrix.profile == 'soak' && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
         with:

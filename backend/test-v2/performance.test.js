@@ -6,7 +6,7 @@ const {once}=require('node:events');
 const {performance,monitorEventLoopDelay}=require('node:perf_hooks');
 
 test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
-  skip:process.env.RUN_PERF_TESTS!=='1',timeout:180000
+  skip:process.env.RUN_PERF_TESTS!=='1',timeout:process.env.RUN_SOAK_TESTS==='1'?300000:180000
 },async()=>{
   // All synthetic fixtures, including non-HTTP performance tests, must
   // never create or delete data in a production or remote database.
@@ -204,6 +204,9 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
       // Reuse only this isolated synthetic admin; measure simultaneous
       // authenticated read requests, not a claim about distinct real users.
       const isolated=process.env.RUN_ISOLATED_LOAD_TESTS==='1';
+      const soak=process.env.RUN_SOAK_TESTS==='1';
+      if(soak&&(!isolated||process.env.RUN_SUSTAINED_LOAD_TESTS!=='1'))
+        throw Error('Soak testing requires isolated API and distinct synthetic users');
       const token=randomBytes(32).toString('hex');
       await prisma.authSession.create({data:{
         tokenHash:createHash('sha256').update(token).digest('hex'),
@@ -247,7 +250,7 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
         const warmup=await Promise.all(endpoints.map((_,index)=>request(index)));
         assert.ok(warmup.every(row=>row.valid),'Authenticated warmup must succeed');
         const stages=[];
-        for(const concurrency of [10,25,50,100]){
+        for(const concurrency of soak?[]:[10,25,50,100]){
           const started=performance.now();
           const samples=await Promise.all(Array.from({length:concurrency},(_,index)=>request(index)));
           const elapsed=performance.now()-started;
@@ -264,7 +267,7 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
           console.log('MANDOB_HTTP_LOAD '+JSON.stringify(stage));
           assert.equal(failed,0,'Read burst returned errors at concurrency '+concurrency);
         }
-        assert.equal(stages.length,4);
+        assert.equal(stages.length,soak?0:4);
         if(process.env.RUN_SUSTAINED_LOAD_TESTS==='1'){
           // Distinct synthetic users and sessions. No passwords are usable and
           // only read endpoints are exercised. Each virtual user has at most
@@ -282,6 +285,9 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
           }))});
           const results=[];
           try{
+            if(soak){
+              await require('./paced-load-soak').runPacedSoak({server:isolatedServer,sessions,request,endpoints});
+            }else{
             for(const concurrentUsers of [50,100,250]){
               if(isolatedServer)await isolatedServer.start();
               const started=performance.now(),deadline=started+5000;
@@ -330,6 +336,7 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
             // Capacity is observational; require at least the 50-user stage
             // to complete without errors as a regression smoke threshold.
             assert.equal(results[0].failed,0,'50-user read scenario returned errors');
+            }
           }finally{
             await prisma.authSession.deleteMany({where:{userId:{in:users.map(user=>user.id)}}});
           }

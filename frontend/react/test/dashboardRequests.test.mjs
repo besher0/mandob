@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL('../src/'+p,import.meta.url),'utf8');
+
+test('dashboard shells do not fetch detailed lists just to count them',()=>{
+  const shell=read('app/PageLayout.tsx');
+  assert.doesNotMatch(shell,/useData\([^\n]*'\/rep-reports'/);
+  assert.doesNotMatch(shell,/useData\([^\n]*'\/leaves\?status=PENDING/);
+  assert.match(shell,/managerDashboard\?\.reports/);
+  assert.match(shell,/managerDashboard\?\.pendingLeaves/);
+});
+test('manager home only fetches the five recent rounds it displays',()=>{
+  const home=read('features/manager/TeamManagerHome.tsx');
+  assert.match(home,/useData\('\/visits\?limit=5&offset=0'/);
+  assert.match(home,/\(visits\|\|\[\]\)\.slice\(0,5\)/);
+  assert.match(home,/personalTotals\.get\(repId\)/);
+});
+test('company home avoids unused dashboard and frequency payloads',()=>{
+  const home=read('features/company/CompanyDashboard.tsx');
+  assert.doesNotMatch(home,/useData\('\/(?:dashboard|settings|analytics\/summary)'/);
+  assert.match(home,/useData\('\/analytics\/area-coverage'/);
+  assert.match(home,/governorates\.filter\(gov=>governorate==='all'\|\|gov===governorate\)\.map/);
+});

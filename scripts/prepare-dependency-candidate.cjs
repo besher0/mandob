@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const root=path.resolve(process.argv[2]||'');
 const profile=process.argv[3];
-if(process.env.GITHUB_ACTIONS!=='true'||!['prisma7','excel','combined','glob','combined-glob'].includes(profile))
+if(process.env.GITHUB_ACTIONS!=='true'||!['prisma7','excel','combined','glob','combined-glob','prisma6-patched','prisma7-patched'].includes(profile))
   throw Error('Candidate preparation is restricted to CI');
 const expected=path.resolve(process.env.RUNNER_TEMP,'mandob-upgrade','backend');
 if(root!==expected)throw Error('Use the isolated candidate workspace');
@@ -21,12 +21,12 @@ function write(file,content){
   fs.writeFileSync(target,content);
 }
 const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
-if(['prisma7','combined','combined-glob'].includes(profile)){
+if(['prisma7','combined','combined-glob','prisma7-patched'].includes(profile)){
   if(pkg.dependencies['@prisma/client']!=='6.19.3')throw Error('Unexpected Prisma baseline');
   pkg.dependencies['@prisma/client']='7.10.1';
   pkg.dependencies['@prisma/adapter-pg']='7.10.1';
   pkg.devDependencies.prisma='7.10.1';
-  delete pkg.overrides['@prisma/config'];
+  pkg.overrides['@prisma/config']={effect:'3.22.1'};
   edit('prisma/schema.prisma','  url      = env("DATABASE_URL")\n','');
   edit('src/auth.js',"const prisma = new PrismaClient();",
     "const {PrismaPg}=require('@prisma/adapter-pg');\n"+
@@ -49,7 +49,7 @@ if(['prisma7','combined','combined-glob'].includes(profile)){
     "  return {schema,pool:{connectionString:url.href,max,connectionTimeoutMillis:budgets.length?Math.min(...budgets)*1000:0,idleTimeoutMillis:300000}};\n"+
     "}\nmodule.exports={postgresOptions};\n");
 }
-if(profile!=='prisma7'){
+if(['excel','combined','glob','combined-glob'].includes(profile)){
   // Keep the existing workbook API and validate cross-major transitive overrides
   // separately. Do not silently downgrade ExcelJS or install unofficial forks.
   pkg.overrides.exceljs={uuid:'11.1.1',unzipper:'0.12.5',glob:'14.0.6'};
@@ -60,6 +60,10 @@ if(['glob','combined-glob'].includes(profile)){
   delete pkg.overrides.exceljs.glob;
   pkg.overrides['archiver-utils']={glob:'14.0.6'};
   fs.unlinkSync(path.join(root,'package-lock.json'));
+}
+if(profile==='prisma6-patched'){
+  // Keep the faster existing client; test the patched config-only dependency.
+  pkg.overrides['@prisma/config']={effect:'3.22.1','deepmerge-ts':'8.0.0'};
 }
 if(!Object.keys(pkg.overrides).length)delete pkg.overrides;
 fs.writeFileSync(path.join(root,'package.json'),JSON.stringify(pkg,null,2)+'\n');

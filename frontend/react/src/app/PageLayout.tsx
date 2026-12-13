@@ -29,8 +29,8 @@ function PageLayout({user,revision,onLogout,onRefresh}:Any){
   const effectiveUser=user.role==='TEAM_MANAGER'&&managerAssignments?
     {...user,teamId:managerAssignments.activeTeamId}:user;
   const {data:managerDashboard}=useData(user.role==='TEAM_MANAGER'?'/dashboard':null,revision);
-  const {data:managerReports}=useData(user.role==='TEAM_MANAGER'?'/rep-reports':null,revision);
-  const {data:managerPendingLeaves}=useData(user.role==='TEAM_MANAGER'?'/leaves?status=PENDING&limit=100&offset=0':null,revision);
+  // Dashboard already returns scoped report and pending-leave counts.
+  // The actual list is fetched only by the corresponding page.
   const {data:managerSettings}=useData(user.role==='TEAM_MANAGER'?'/settings':null,revision);
   const {data:managerAreas}=useData(user.role==='TEAM_MANAGER'?'/areas':null,revision);
   const {data:companyAreas}=useData(user.role==='COMPANY_ADMIN'?'/areas':null,revision);
@@ -130,8 +130,8 @@ function PageLayout({user,revision,onLogout,onRefresh}:Any){
     const countFor=(key:string)=>{
       if(key==='users')return managerDashboard?.reps;
       if(key==='visits')return managerDashboard?.visits;
-      if(key==='reports')return Array.isArray(managerReports)?managerReports.length:undefined;
-      if(key==='leaves')return Array.isArray(managerPendingLeaves)?managerPendingLeaves.length:managerDashboard?.pendingLeaves;
+      if(key==='reports')return managerDashboard?.reports;
+      if(key==='leaves')return managerDashboard?.pendingLeaves;
       return undefined;
     };
     const cycleStart=managerSettings?.cycleStart?.slice(0,10);
@@ -172,8 +172,8 @@ function PageLayout({user,revision,onLogout,onRefresh}:Any){
             <button className="responsive-logout" type="button" onClick={onLogout} aria-label="تسجيل الخروج">تسجيل الخروج</button>
             <button className="icon-btn" type="button" aria-label="طلبات الإجازة المعلقة"
               onClick={()=>navigateTo('leaves')} title="طلبات تحتاج قرارك">
-              🔔 {managerPendingLeaves?.length?
-                <span className="manager-notification-count">{managerPendingLeaves.length}</span>:null}
+              🔔 {managerDashboard?.pendingLeaves?
+                <span className="manager-notification-count">{managerDashboard.pendingLeaves}</span>:null}
             </button>
             <button className="manager-top-refresh" type="button" onClick={onRefresh}>↻ تحديث</button>
           </div>

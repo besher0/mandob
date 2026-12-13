@@ -7,7 +7,7 @@ import {useData} from '../../lib/dataHooks';
 function TeamManagerHome({refresh,user,navigate}:Any){
   const {data:users,error:usersError}=useData('/users',refresh);
   const {data:teams,error:teamsError}=useData('/teams',refresh);
-  const {data:visits,error:visitsError}=useData('/visits?limit=200&offset=0',refresh);
+  const {data:visits,error:visitsError}=useData('/visits?limit=5&offset=0',refresh);
   const {data:dashboard,error:dashboardError}=useData('/dashboard',refresh);
   const {data:analyticsSummary,error:analyticsError}=useData('/analytics/summary',refresh);
   const {data:weekActivity,error:weekError}=useData(
@@ -28,14 +28,16 @@ function TeamManagerHome({refresh,user,navigate}:Any){
     r.groupKey==='team:'+user.teamId);
   const cycleVisits=new Map<string,Any>((weekActivity?.cycleByRep||[]).map((r:Any)=>
     [r.repId,r]));
-  const personalGoals=freq?.personalItems||[];
+  const personalTotals=new Map<string,{required:number,done:number}>();
+  for(const g of freq?.personalItems||[]){
+    const totals=personalTotals.get(g.repId)||{required:0,done:0};
+    totals.required+=Number(g.target)||0;
+    totals.done+=Math.min(Number(g.done)||0,Number(g.target)||0);
+    personalTotals.set(g.repId,totals);
+  }
   const repCoverage=(repId:string)=>{
-    const goals=personalGoals.filter((g:Any)=>g.repId===repId);
-    const required=goals.reduce((n:number,g:Any)=>n+(Number(g.target)||0),0);
-    const done=goals.reduce((n:number,g:Any)=>n+
-      Math.min(Number(g.done)||0,Number(g.target)||0),0);
-    return {configured:required>0,coverage:required?Math.round(done/required*100):0,
-      required};
+    const {required,done}=personalTotals.get(repId)||{required:0,done:0};
+    return {configured:required>0,coverage:required?Math.round(done/required*100):0,required};
   };
   const model:Any={
     teams:activeTeam?[{

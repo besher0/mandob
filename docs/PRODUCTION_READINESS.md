@@ -68,3 +68,7 @@ Both backend npm test commands preload a shared safety guard before loading test
 ## HTTP startup and connection limits
 
 The server validates configuration before importing the application: production requires a canonical HTTPS WEB_ORIGIN (no trailing slash or path), a PostgreSQL DATABASE_URL, valid proxy flag and bounded port/timeouts. Invalid settings fail startup without echoing connection credentials. HOST is optional to preserve existing binding behavior; set HOST=127.0.0.1 only when the reverse proxy is on the same host. Node HTTP limits default to 15 seconds for headers, 120 seconds for receiving the entire request, 5 seconds keep-alive and 100 headers. These limits are not execution deadlines for database queries or handlers. Before deployment verify the actual service environment, HTTPS origin, Nginx routing and upload timeouts; do not assume production is already configured correctly.
+
+## Dashboard request reduction
+
+Team manager navigation uses the already scoped dashboard report/leave totals rather than fetching report and leave lists for badges (totals are now accurate even beyond old list caps). Team manager home asks for only five recent visits instead of 200 and builds representative coverage totals in one pass. Company home removes unused dashboard/settings reads and asks for area coverage only instead of a frequency-plus-coverage response; it skips hidden governorate aggregations. Business coverage rules and API authorization are unchanged. Verify real network timings in staging before claiming production latency gains.

@@ -19,3 +19,7 @@ The next isolated profiles apply the patched glob version at its direct parent, 
 ## Accepted archive dependency fix
 
 CI job 150635265468 passed archive glob expansion and ZIP generation, and 99/99 backend tests. Every glob in its npm lockfile is 14.0.6. Audit reports three high affected entries, all from the single remaining Prisma/deepmerge-ts advisory; zero moderate or critical entries. The exact tested package and lockfile are adopted on main. This verifies application and targeted archive compatibility, not every third-party API. Production has not been changed.
+
+## Prisma compatibility decision — 2026-12-13
+
+Combined Prisma 7 / patched archive candidate job 150635265194 passed 99 functional tests, but introduced an Effect advisory after removing its prior override. Short synthetic load at 50/100/250 concurrent users produced p95 328.4/623.2/1628.2 ms, versus 95.9/169.7/663.5 ms on Prisma 6 main job 150635957648. Different CI runs are observational, not a controlled performance proof, but these results do not justify promoting the candidate. Keep Prisma 6 active while testing a narrowly scoped deepmerge-ts 8.0.0 override and a Prisma 7 candidate retaining the patched Effect override. The complete dependency audit must remain visible and functional checks must pass. Production is unchanged.

@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [glob, combined-glob]
+        profile: [prisma6-patched, prisma7-patched]
     services:
       postgres:
         image: postgres:17-alpine

@@ -331,6 +331,36 @@ test('PostgreSQL API isolation and GPS visits',{skip:process.env.RUN_DB_TESTS!==
     const customId=customRepResponse.data.user.id;
     assert.equal(await prisma.repSpecialty.count({where:{repId:customId}}),2);
     assert.equal(await prisma.repProduct.count({where:{repId:customId}}),1);
+    const customPlanLogin=await call('/login','POST',{username:'custom-'+seed,password});
+    assert.equal(customPlanLogin.status,200);
+    async function checkHomePlan(cookie,expected){
+      const full=await call('/rep-plan','GET',null,cookie);
+      const home=await call('/rep-plan?view=home','GET',null,cookie);
+      assert.equal(full.status,200);
+      assert.equal(home.status,200);
+      assert.deepEqual(home.data,{dailyTarget:full.data.dailyTarget,productCount:full.data.products.length});
+      assert.equal(home.data.productCount,expected);
+    }
+    await checkHomePlan(customPlanLogin.cookie,1);
+    await checkHomePlan(rl.cookie,0);
+    await checkHomePlan(ol.cookie,0);
+    const inactivePlanProduct=await prisma.product.create({data:{companyId:ca.id,name:'Inactive plan fixture '+seed,active:false}});
+    try{
+      await prisma.teamProduct.createMany({data:[
+        {teamId:team.id,productId:product.data.id},{teamId:team.id,productId:inactivePlanProduct.id}
+      ]});
+      await prisma.repProduct.create({data:{repId:customId,productId:inactivePlanProduct.id}});
+      await checkHomePlan(rl.cookie,1);
+      await checkHomePlan(customPlanLogin.cookie,1);
+      await checkHomePlan(ol.cookie,0);
+    }finally{
+      await prisma.teamProduct.deleteMany({where:{teamId:team.id,productId:{in:[product.data.id,inactivePlanProduct.id]}}});
+      await prisma.repProduct.deleteMany({where:{repId:customId,productId:inactivePlanProduct.id}});
+      await prisma.product.delete({where:{id:inactivePlanProduct.id}});
+    }
+    assert.equal((await call('/rep-plan?view=home','GET',null,al.cookie)).status,403);
+    assert.equal((await call('/rep-plan?view=home')).status,401);
+    assert.equal((await call('/rep-plan?view=invalid','GET',null,rl.cookie)).status,400);
     const customListing=await call('/users','GET',null,al.cookie);
     assert.equal(customListing.status,200);
     const customListed=customListing.data.find(x=>x.id===customId);
@@ -474,6 +504,12 @@ test('PostgreSQL API isolation and GPS visits',{skip:process.env.RUN_DB_TESTS!==
     // entities and never expose another company's medical directory.
     const workspaceBefore=await call('/rep-workspace-summary','GET',null,rl.cookie);
     assert.equal(workspaceBefore.status,200,JSON.stringify(workspaceBefore.data));
+    const repOverview=await call('/analytics/rep-overview','GET',null,rl.cookie);
+    const repCoverage=await call('/analytics/area-coverage','GET',null,rl.cookie);
+    assert.equal(repOverview.status,200);
+    assert.equal(repCoverage.status,200);
+    assert.deepEqual(repCoverage.data,repOverview.data.coverage,
+      'Coverage-only view preserves all representative home area metrics');
     assert.equal(workspaceBefore.data.doctors.total,1);
     assert.equal(workspaceBefore.data.doctors.unvisited,1);
     assert.equal(workspaceBefore.data.doctors.gradeA,da.grade==='A'?1:0);

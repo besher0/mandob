@@ -38,6 +38,30 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
       teamId:team.id,repAreas:{create:{areaId:area.id}}}});
     const admin=await prisma.user.create({data:{companyId:company.id,name:'Perf admin',
       username:'perf-admin-'+seed,role:'COMPANY_ADMIN',passwordHash:'BENCHMARK_NO_LOGIN'}});
+    const {getRepPlan}=require('../src/routes/rep-workspace');
+    const planProducts=Array.from({length:50},(_,i)=>({
+      id:randomUUID(),companyId:company.id,name:'Synthetic plan product '+i,active:i<40
+    }));
+    await prisma.product.createMany({data:planProducts});
+    await prisma.teamProduct.createMany({data:planProducts.map(p=>({teamId:team.id,productId:p.id}))});
+    const fullPlan=()=>getRepPlan(rep),homePlan=()=>getRepPlan(rep,{home:true});
+    const fullPlanResult=await fullPlan(),compactPlanResult=await homePlan();
+    assert.equal(fullPlanResult.products.length,40);
+    assert.deepEqual(compactPlanResult,{dailyTarget:fullPlanResult.dailyTarget,productCount:fullPlanResult.products.length});
+    const planTimings={full:[],home:[]};
+    for(let i=0;i<8;i++){
+      for(const [key,read] of i%2?[['home',homePlan],['full',fullPlan]]:[['full',fullPlan],['home',homePlan]]){
+        const started=performance.now();
+        await read();
+        planTimings[key].push(performance.now()-started);
+      }
+    }
+    const planMedian=values=>{const sorted=values.slice().sort((a,b)=>a-b);
+      return Number(((sorted[3]+sorted[4])/2).toFixed(2));};
+    console.log('MANDOB_REP_PLAN_HOME '+JSON.stringify({
+      fullMedianMs:planMedian(planTimings.full),homeMedianMs:planMedian(planTimings.home),
+      fullBytes:Buffer.byteLength(JSON.stringify(fullPlanResult)),homeBytes:Buffer.byteLength(JSON.stringify(compactPlanResult))
+    }));
     const doctors=Array.from({length:800},(_,i)=>({
       id:randomUUID(),companyId:company.id,areaId:area.id,
       name:'Benchmark Doctor '+i,specialty:'Cardiology',grade:'A',active:true
@@ -387,6 +411,7 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
       await prisma.hospital.deleteMany({where});
       await prisma.area.deleteMany({where});
       await prisma.team.deleteMany({where});
+      await prisma.product.deleteMany({where});
       await prisma.auditLog.deleteMany({where});
       await prisma.company.delete({where:{id:company.id}});
     }

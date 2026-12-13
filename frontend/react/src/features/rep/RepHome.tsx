@@ -13,10 +13,8 @@ function RepHome({refresh,user,navigate}:Any){
   rollingStart.setUTCDate(rollingStart.getUTCDate()-6);
   const lastSevenFrom=rollingStart.toISOString().slice(0,10);
   const {data:workspace,error:workspaceError}=useData('/rep-workspace-summary',refresh);
-  const {data:plan,error:planError}=useData('/rep-plan',refresh);
-  const {data:overview,error:overviewError}=useData('/analytics/rep-overview',refresh);
-  const coverage=overview?.coverage;
-  const coverageError=overviewError,frequencyError=overviewError;
+  const {data:plan,error:planError}=useData('/rep-plan?view=home',refresh);
+  const {data:coverage,error:coverageError}=useData('/analytics/area-coverage',refresh);
   const {data:settings,error:settingsError}=useData('/settings',refresh);
   // V2 only credits completed visits in the ACTIVE rep cycle. Ignore visits
   // before its start even when they fall inside the rolling seven-day window.
@@ -26,7 +24,6 @@ function RepHome({refresh,user,navigate}:Any){
     '/rep-report?from='+rollingFrom+'&to='+rollingEnd+'&view=target-count':null,refresh);
   const {data:assignedAreas,error:assignedAreaError}=useData('/areas',refresh);
   const groupKey=user.teamId?'team:'+user.teamId:'rep:'+user.id;
-  const team=(coverage?.teamTotals||[]).find((row:Any)=>row.groupKey===groupKey)||null;
   const cycleEnd=String(settings?.cycleEnd||'').slice(0,10);
   const remainingDays=cycleEnd&&Number.isFinite(Date.parse(cycleEnd+'T00:00:00Z'))?
     Math.max(0,Math.floor((Date.parse(cycleEnd+'T00:00:00Z')-
@@ -66,7 +63,7 @@ function RepHome({refresh,user,navigate}:Any){
     .filter((area:Any)=>areaIds.has(area.id))
     .map((area:Any)=>area.name);
   const personalCoverage=workspace?.doctors?.coverage;
-  const errors=[weeklyError,workspaceError,planError,coverageError,frequencyError,
+  const errors=[weeklyError,workspaceError,planError,coverageError,
     settingsError,assignedAreaError,rollingWeekError].filter(Boolean);
   const cards=[
     {id:'doctors',title:'الأطباء',
@@ -164,7 +161,7 @@ function RepHome({refresh,user,navigate}:Any){
         </span>
         <span className="rep-hub-metrics rep-plan-metrics">
           <span><b>{weeklyVisitsRatio}</b><small>زيارات الأسبوع</small></span>
-          <span><b>{plan?plan.products.length:'—'}</b><small>أصناف أساسية</small></span>
+          <span><b>{plan?plan.productCount:'—'}</b><small>أصناف أساسية</small></span>
           <span><b>{remainingDays===null?'—':remainingDays}</b><small>أيام متبقية</small></span>
         </span>
       </button>

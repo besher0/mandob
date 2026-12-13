@@ -33,3 +33,13 @@ test('representative home uses count-only weekly report view',()=>{
   assert.match(home,/&view=target-count/);
   assert.match(home,/rollingWeek\.totalTargets/);
 });
+
+test('representative home uses compact plan and coverage-only payloads',()=>{
+  const home=read('features/rep/RepHome.tsx');
+  assert.ok(home.includes("useData('/rep-plan?view=home'"));
+  assert.ok(home.includes("useData('/analytics/area-coverage'"));
+  assert.ok(home.includes('plan.productCount'));
+  assert.ok(!home.includes('/analytics/rep-overview'));
+  assert.ok(!home.includes('plan.products.length'));
+  assert.ok(read('features/rep/RepPlanProducts.tsx').includes("useData('/rep-plan'"));
+});

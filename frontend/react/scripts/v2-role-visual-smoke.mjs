@@ -59,7 +59,7 @@ const fixtures=(url,role)=>{
     pharmacies:{total:0,unvisited:0,coverage:0},
     hospitals:{total:0,needsVisit:0,coverage:0}
   };
-  if(p==='/api/rep-plan')return {products:[],dailyTarget:8,targetACoverage:80,
+  if(p==='/api/rep-plan')return {products:[],productCount:0,dailyTarget:8,targetACoverage:80,
     managerInstructions:''};
   if(p==='/api/rep-report')return {
     from:'2026-11-21',to:'2026-11-22',tours:1,totalTargets:2,
@@ -123,7 +123,11 @@ const fixtures=(url,role)=>{
     cycleStart:'2026-11-01',cycleEnd:'2026-11-30',
     workingDays:[0,1,2,3,4,6],frequencyA:6,frequencyB:2,frequencyC:1
   };
-  if(p==='/api/analytics/area-coverage')return {areas:[],teamTotals:[]};
+  if(p==='/api/analytics/area-coverage')return role==='REP'?{
+    areas:[{areaId:'fixture-area',groupKey:'team:'+user('REP').teamId,
+      areaName:'المدينة',doctors:2,gradeA:1,unvisited:1,done:2,target:8,coverage:25}],
+    teamTotals:[]
+  }:{areas:[],teamTotals:[]};
   if(p==='/api/analytics/frequency')return {
     items:[],personalItems:[],cycleStart:'2026-11-01',cycleEnd:'2026-11-30'
   };

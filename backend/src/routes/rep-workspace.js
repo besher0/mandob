@@ -126,15 +126,43 @@ function registerRepWorkspaceRoutes(route){
 
   // Read-only plan scoped to the authenticated representative's assigned products.
   route('get','/api/rep-plan',async(req,res)=>{
-    requireRole(req.user,['REP']);
-    const c=companyId(req.user);
+    const view=req.query?.view;
+    if(view!==undefined&&view!=='home')throw new HttpError(400,'عرض الخطة غير صحيح');
+    res.json(await getRepPlan(req.user,{home:view==='home'}));
+  });
+}
+
+// The home card needs only the target and active assigned product count.
+// Keep team-vs-custom selection identical to the existing full plan.
+async function getRepPlan(user,{home=false}={}){
+  requireRole(user,['REP']);
+  const c=companyId(user);
+  if(home){
+    const [rep]=await prisma.$queryRaw(Prisma.sql`
+      SELECT u."dailyTarget",
+        CASE WHEN u."teamId" IS NOT NULL THEN (
+          SELECT COUNT(*) FROM "TeamProduct" tp
+          JOIN "Product" p ON p.id=tp."productId"
+          WHERE tp."teamId"=u."teamId" AND p.active=true
+        ) ELSE (
+          SELECT COUNT(*) FROM "RepProduct" rp
+          JOIN "Product" p ON p.id=rp."productId"
+          WHERE rp."repId"=u.id AND p.active=true
+        ) END AS "productCount"
+      FROM "User" u
+      WHERE u.id=${user.id} AND u."companyId"=${c}
+        AND u.role='REP' AND u.active=true
+    `);
+    if(!rep)throw new HttpError(403,'حساب المندوب غير نشط');
+    return {dailyTarget:rep.dailyTarget,productCount:Number(rep.productCount)};
+  }
     const productFields={id:true,name:true,activeIngredient:true,active:true,
       priority:true,targetSpecialties:true};
     const [settings,rep]=await Promise.all([
       prisma.companySettings.findUnique({where:{companyId:c},
         select:{targetACoverage:true,managerInstructions:true}}),
       prisma.user.findFirst({
-      where:{id:req.user.id,companyId:c,role:'REP',active:true},
+      where:{id:user.id,companyId:c,role:'REP',active:true},
       select:{dailyTarget:true,teamId:true,
         team:{select:{name:true,managerInstructions:true,
           products:{include:{product:{select:productFields}}}}},
@@ -145,16 +173,15 @@ function registerRepWorkspaceRoutes(route){
     const links=rep.teamId?(rep.team?.products||[]):rep.repProducts;
     const priorityOrder={PRIMARY:0,SECONDARY:1,SUPPORT:2};
     const stock=await prisma.sampleStock.findMany({where:{companyId:c,holderType:'REP',
-      holderId:req.user.id},select:{productId:true,quantity:true}});
+      holderId:user.id},select:{productId:true,quantity:true}});
     const balanceByProduct=new Map(stock.map(item=>[item.productId,item.quantity]));
     const products=links.map(link=>link.product).filter(p=>p&&p.active)
       .sort((a,b)=>priorityOrder[a.priority]-priorityOrder[b.priority]||
         a.name.localeCompare(b.name,'ar'))
       .map(product=>({...product,stockQuantity:balanceByProduct.get(product.id)||0}));
-    res.json({dailyTarget:rep.dailyTarget,teamName:rep.team?.name||null,
+    return {dailyTarget:rep.dailyTarget,teamName:rep.team?.name||null,
       source:rep.teamId?'TEAM':'CUSTOM',products,
       targetACoverage:settings?.targetACoverage??80,
-      managerInstructions:rep.team?.managerInstructions||settings?.managerInstructions||null});
-  });
+      managerInstructions:rep.team?.managerInstructions||settings?.managerInstructions||null};
 }
-module.exports={registerRepWorkspaceRoutes};
+module.exports={registerRepWorkspaceRoutes,getRepPlan};

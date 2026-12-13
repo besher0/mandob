@@ -1,17 +1,28 @@
+import {lazy} from 'react';
 import {Navigate} from 'react-router-dom';
 import {Empty} from '../../components/FormPrimitives';
 import {routePath} from '../../routing.mjs';
 import type {SectionRouteProps} from '../../types/session';
 import {CompanySalesPage} from '../../app/SalesWorkspace';
-import {CompanyAdminDashboard} from './CompanyDashboard';
-import {CompanyGovernoratesPage} from './CompanyGovernoratesPage';
-import {CompanyTeamsPage} from './CompanyTeamsPage';
-import {CompanyCoveragePage} from './CompanyCoveragePage';
-import {CompanyDataPage} from './CompanyDataPage';
-import {CompanyReportsPage} from './CompanyReportsPage';
-import {CompanyCyclePage} from './CompanyCyclePage';
-import {CompanySettingsPage} from './CompanySettingsPage';
-import {CompanyAccessPage} from './CompanyAccessPage';
+
+
+
+
+
+
+
+
+
+
+const CompanyAdminDashboard=lazy(()=>import('./CompanyDashboard').then(module=>({default:module.CompanyAdminDashboard})));
+const CompanyGovernoratesPage=lazy(()=>import('./CompanyGovernoratesPage').then(module=>({default:module.CompanyGovernoratesPage})));
+const CompanyTeamsPage=lazy(()=>import('./CompanyTeamsPage').then(module=>({default:module.CompanyTeamsPage})));
+const CompanyCoveragePage=lazy(()=>import('./CompanyCoveragePage').then(module=>({default:module.CompanyCoveragePage})));
+const CompanyDataPage=lazy(()=>import('./CompanyDataPage').then(module=>({default:module.CompanyDataPage})));
+const CompanyReportsPage=lazy(()=>import('./CompanyReportsPage').then(module=>({default:module.CompanyReportsPage})));
+const CompanyCyclePage=lazy(()=>import('./CompanyCyclePage').then(module=>({default:module.CompanyCyclePage})));
+const CompanySettingsPage=lazy(()=>import('./CompanySettingsPage').then(module=>({default:module.CompanySettingsPage})));
+const CompanyAccessPage=lazy(()=>import('./CompanyAccessPage').then(module=>({default:module.CompanyAccessPage})));
 
 function CompanyAdminRoute({section,revision,refresh,user,navigateTo,governorate}:SectionRouteProps&{governorate?:string}){
   switch(section){

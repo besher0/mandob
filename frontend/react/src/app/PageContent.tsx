@@ -1,37 +1,70 @@
+import {lazy} from 'react';
 import {SalesManagerPage} from './SalesWorkspace';
 import {useOutletContext,useSearchParams} from 'react-router-dom';
 import {Empty} from '../components/FormPrimitives';
 import type {RouteContext} from '../types/session';
-import {Dashboard} from '../features/dashboard/Dashboard';
-import {TeamManagerHome} from '../features/manager/TeamManagerHome';
-import {RepHome} from '../features/rep/RepHome';
-import {RepAnalytics} from '../features/rep/RepAnalytics';
-import {RepProductAnalysis} from '../features/rep/RepProductAnalysis';
-import {RepCycleComparison} from '../features/rep/RepCycleComparison';
-import {RepAnalysisDetail} from '../features/rep/RepAnalysisDetail';
-import {RepReports,SubmittedRepReports} from '../features/reports/RepReports';
-import {RepPlanProducts} from '../features/rep/RepPlanProducts';
-import {RepProfile} from '../features/rep/RepProfile';
-import {RepVisitHistory} from '../features/rep/RepVisitHistory';
-import {RepLeaves} from '../features/rep/RepLeaves';
-import {RepAccountSettings} from '../features/rep/RepAccountSettings';
-import {RepMedicalDirectory} from '../features/rep/RepMedicalDirectory';
-import {TeamManagerRoute} from '../features/manager/TeamManagerRoute';
-import {CompanyAdminRoute} from '../features/company/CompanyAdminRoute';
-import {RepAreas} from '../features/rep/RepAreas';
-import {Records} from '../features/records/Records';
-import {NewVisit} from '../features/visits/NewVisit';
-import {NewLeave} from '../features/leaves/NewLeave';
-import {Frequency} from '../features/analytics/Frequency';
-import {Products} from '../features/products/Products';
-import {Teams} from '../features/teams/Teams';
-import {WeeklyVisits} from '../features/reports/WeeklyVisits';
-import {Users} from '../features/users/Users';
-import {VisitReports} from '../features/reports/VisitReports';
-import {Directory} from '../features/directory/Directory';
-import {Settings} from '../features/settings/Settings';
-import {AreaCoverage} from '../features/analytics/AreaCoverage';
-import {Companies} from '../features/companies/Companies';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const Dashboard=lazy(()=>import('../features/dashboard/Dashboard').then(module=>({default:module.Dashboard})));
+const TeamManagerHome=lazy(()=>import('../features/manager/TeamManagerHome').then(module=>({default:module.TeamManagerHome})));
+const RepHome=lazy(()=>import('../features/rep/RepHome').then(module=>({default:module.RepHome})));
+const RepAnalytics=lazy(()=>import('../features/rep/RepAnalytics').then(module=>({default:module.RepAnalytics})));
+const RepProductAnalysis=lazy(()=>import('../features/rep/RepProductAnalysis').then(module=>({default:module.RepProductAnalysis})));
+const RepCycleComparison=lazy(()=>import('../features/rep/RepCycleComparison').then(module=>({default:module.RepCycleComparison})));
+const RepAnalysisDetail=lazy(()=>import('../features/rep/RepAnalysisDetail').then(module=>({default:module.RepAnalysisDetail})));
+const RepReports=lazy(()=>import('../features/reports/RepReports').then(module=>({default:module.RepReports})));
+const SubmittedRepReports=lazy(()=>import('../features/reports/RepReports').then(module=>({default:module.SubmittedRepReports})));
+const RepPlanProducts=lazy(()=>import('../features/rep/RepPlanProducts').then(module=>({default:module.RepPlanProducts})));
+const RepProfile=lazy(()=>import('../features/rep/RepProfile').then(module=>({default:module.RepProfile})));
+const RepVisitHistory=lazy(()=>import('../features/rep/RepVisitHistory').then(module=>({default:module.RepVisitHistory})));
+const RepLeaves=lazy(()=>import('../features/rep/RepLeaves').then(module=>({default:module.RepLeaves})));
+const RepAccountSettings=lazy(()=>import('../features/rep/RepAccountSettings').then(module=>({default:module.RepAccountSettings})));
+const RepMedicalDirectory=lazy(()=>import('../features/rep/RepMedicalDirectory').then(module=>({default:module.RepMedicalDirectory})));
+const TeamManagerRoute=lazy(()=>import('../features/manager/TeamManagerRoute').then(module=>({default:module.TeamManagerRoute})));
+const CompanyAdminRoute=lazy(()=>import('../features/company/CompanyAdminRoute').then(module=>({default:module.CompanyAdminRoute})));
+const RepAreas=lazy(()=>import('../features/rep/RepAreas').then(module=>({default:module.RepAreas})));
+const Records=lazy(()=>import('../features/records/Records').then(module=>({default:module.Records})));
+const NewVisit=lazy(()=>import('../features/visits/NewVisit').then(module=>({default:module.NewVisit})));
+const NewLeave=lazy(()=>import('../features/leaves/NewLeave').then(module=>({default:module.NewLeave})));
+const Frequency=lazy(()=>import('../features/analytics/Frequency').then(module=>({default:module.Frequency})));
+const Products=lazy(()=>import('../features/products/Products').then(module=>({default:module.Products})));
+const Teams=lazy(()=>import('../features/teams/Teams').then(module=>({default:module.Teams})));
+const WeeklyVisits=lazy(()=>import('../features/reports/WeeklyVisits').then(module=>({default:module.WeeklyVisits})));
+const Users=lazy(()=>import('../features/users/Users').then(module=>({default:module.Users})));
+const VisitReports=lazy(()=>import('../features/reports/VisitReports').then(module=>({default:module.VisitReports})));
+const Directory=lazy(()=>import('../features/directory/Directory').then(module=>({default:module.Directory})));
+const Settings=lazy(()=>import('../features/settings/Settings').then(module=>({default:module.Settings})));
+const AreaCoverage=lazy(()=>import('../features/analytics/AreaCoverage').then(module=>({default:module.AreaCoverage})));
+const Companies=lazy(()=>import('../features/companies/Companies').then(module=>({default:module.Companies})));
 
 function PageContent({section}:{section:string}){
   const {user,revision,refresh,navigateTo,onLogout,companyGovernorate='all'}=useOutletContext<RouteContext>();

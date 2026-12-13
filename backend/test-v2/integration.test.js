@@ -504,6 +504,16 @@ test('PostgreSQL API isolation and GPS visits',{skip:process.env.RUN_DB_TESTS!==
     // entities and never expose another company's medical directory.
     const workspaceBefore=await call('/rep-workspace-summary','GET',null,rl.cookie);
     assert.equal(workspaceBefore.status,200,JSON.stringify(workspaceBefore.data));
+    async function checkWorkspaceHome(cookie,full,period=''){
+      const home=await call('/rep-workspace-summary?view=home'+period,'GET',null,cookie);
+      assert.equal(home.status,200,JSON.stringify(home.data));
+      assert.deepEqual(home.data,{doctors:full.doctors,pharmacies:full.pharmacies,hospitals:full.hospitals});
+      assert.ok(!('visitCounts' in home.data)&&!('lastVisitDates' in home.data)&&!('visitTargets' in home.data));
+    }
+    await checkWorkspaceHome(rl.cookie,workspaceBefore.data);
+    assert.equal((await call('/rep-workspace-summary?view=home','GET',null,al.cookie)).status,403);
+    assert.equal((await call('/rep-workspace-summary?view=home')).status,401);
+    assert.equal((await call('/rep-workspace-summary?view=invalid','GET',null,rl.cookie)).status,400);
     const repOverview=await call('/analytics/rep-overview','GET',null,rl.cookie);
     const repCoverage=await call('/analytics/area-coverage','GET',null,rl.cookie);
     assert.equal(repOverview.status,200);
@@ -532,6 +542,7 @@ test('PostgreSQL API isolation and GPS visits',{skip:process.env.RUN_DB_TESTS!==
     assert.equal((await call('/rep-workspace-summary','GET',null,al.cookie)).status,403);
     const foreignWorkspace=await call('/rep-workspace-summary','GET',null,ol.cookie);
     assert.equal(foreignWorkspace.status,200,JSON.stringify(foreignWorkspace.data));
+    await checkWorkspaceHome(ol.cookie,foreignWorkspace.data);
     assert.equal(foreignWorkspace.data.doctors.total,0);
     assert.equal(foreignWorkspace.data.doctors.unvisited,0);
 
@@ -549,6 +560,7 @@ test('PostgreSQL API isolation and GPS visits',{skip:process.env.RUN_DB_TESTS!==
       savedNote.note,'Representative history must return the persisted note');
     const workspaceAfter=await call('/rep-workspace-summary','GET',null,rl.cookie);
     assert.equal(workspaceAfter.status,200,JSON.stringify(workspaceAfter.data));
+    await checkWorkspaceHome(rl.cookie,workspaceAfter.data);
     assert.equal(workspaceAfter.data.doctors.total,1);
     assert.equal(workspaceAfter.data.doctors.unvisited,0,
       'Saved doctor visit must update the rep current-cycle count');

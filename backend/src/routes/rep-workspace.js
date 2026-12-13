@@ -14,19 +14,18 @@ function registerRepWorkspaceRoutes(route){
   route('get','/api/rep-workspace-summary',async(req,res)=>{
     requireRole(req.user,['REP']);
     const c=companyId(req.user);
-    const [settings,doctorWhere]=await Promise.all([
+    const view=req.query?.view;
+    if(view!==undefined&&view!=='home')throw new HttpError(400,'عرض مساحة العمل غير صحيح');
+    const home=view==='home';
+    // Directory reads are independent of cycle dates. Only doctors depend on
+    // the current specialty policy; do not make other reads wait for it.
+    const [settings,doctors,pharmacies,hospitals]=await Promise.all([
       prisma.companySettings.findUnique({where:{companyId:c}}),
-      scopedDoctorFilter(req.user)
-    ]);
-    const {start,end}=cycleBounds(settings);
-    const {start:queryStart,end:queryEnd}=periodWindow(
-      start,end,req.query?.period||'cycle',req.query?.onDate);
-    const [doctors,pharmacies,hospitals]=await Promise.all([
-      prisma.doctor.findMany({
+      scopedDoctorFilter(req.user).then(doctorWhere=>prisma.doctor.findMany({
         where:{...doctorWhere,active:true},select:{id:true,grade:true,
           area:{select:{id:true,name:true}},
           doctorAreas:{select:{area:{select:{id:true,name:true}}}}}
-      }),
+      })),
       prisma.pharmacy.findMany({
         where:{...entityFilter(req.user),active:true},select:{id:true,grade:true,target:true}
       }),
@@ -34,6 +33,9 @@ function registerRepWorkspaceRoutes(route){
         where:{...entityFilter(req.user),active:true},select:{id:true,target:true,category:true}
       })
     ]);
+    const {start,end}=cycleBounds(settings);
+    const {start:queryStart,end:queryEnd}=periodWindow(
+      start,end,req.query?.period||'cycle',req.query?.onDate);
     const doctorIds=doctors.map(d=>d.id);
     const pharmacyIds=pharmacies.map(p=>p.id);
     const hospitalIds=hospitals.map(h=>h.id);
@@ -60,8 +62,8 @@ function registerRepWorkspaceRoutes(route){
             AND v."visitDate">=${queryStart} AND v."visitDate"<=${queryEnd}
             AND (${Prisma.join(entityFilters,' OR ')})
         )
-        SELECT "type","entityId",COUNT(*)::integer AS "count",
-          MAX("visitDate") AS "lastVisitDate"
+        SELECT "type","entityId",COUNT(*)::integer AS "count"
+          ${home?Prisma.empty:Prisma.sql`, MAX("visitDate") AS "lastVisitDate"`}
         FROM selected
         GROUP BY "type","entityId"
       `):Promise.resolve([]),
@@ -81,7 +83,7 @@ function registerRepWorkspaceRoutes(route){
       const bucket=buckets[row.type];
       if(!bucket||!row.entityId)continue;
       bucket.counts.set(row.entityId,Number(row.count));
-      bucket.last[row.entityId]=formatDate(row.lastVisitDate);
+      if(!home)bucket.last[row.entityId]=formatDate(row.lastVisitDate);
     }
     const personalTargets=new Map(personalGoals.map(goal=>[goal.doctorId,goal.target]));
     const doctorGoal=doctor=>personalTargets.get(doctor.id)??
@@ -106,6 +108,7 @@ function registerRepWorkspaceRoutes(route){
         target:doctorTargetTotal,done:doctorCompleted,
         coverage:doctorTargetTotal?Math.round(doctorCompleted/doctorTargetTotal*100):0,
         remainingVisits:Math.max(0,doctorTargetTotal-doctorCompleted)},
+      ...(!home?{
       visitCounts:{doctors:Object.fromEntries(doctorVisits),
         pharmacies:Object.fromEntries(pharmacyVisits),hospitals:Object.fromEntries(hospitalVisits)},
       lastVisitDates:{doctors:doctorLastVisits,
@@ -114,7 +117,7 @@ function registerRepWorkspaceRoutes(route){
         doctors:Object.fromEntries(doctors.map(doctor=>[doctor.id,doctorGoal(doctor)])),
         pharmacies:Object.fromEntries(pharmacies.map(pharmacy=>[pharmacy.id,pharmacy.target])),
         hospitals:Object.fromEntries(hospitals.map(hospital=>[hospital.id,hospital.target]))
-      },
+      }}:{}),
       pharmacies:{total:pharmacies.length,
         gradeA:pharmacies.filter(p=>p.grade==='A').length,
         unvisited:pharmacies.filter(p=>!pharmacyVisits.has(p.id)).length},

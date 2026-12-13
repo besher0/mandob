@@ -43,3 +43,10 @@ test('representative home uses compact plan and coverage-only payloads',()=>{
   assert.ok(!home.includes('plan.products.length'));
   assert.ok(read('features/rep/RepPlanProducts.tsx').includes("useData('/rep-plan'"));
 });
+
+test('representative home only requests workspace counters',()=>{
+  const home=read('features/rep/RepHome.tsx');
+  assert.ok(home.includes("useData('/rep-workspace-summary?view=home'"));
+  assert.ok(!home.includes('workspace?.visitCounts'));
+  assert.ok(read('features/rep/RepPlanProducts.tsx').includes("useData('/rep-workspace-summary'"));
+});

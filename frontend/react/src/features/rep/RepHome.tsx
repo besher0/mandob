@@ -12,7 +12,7 @@ function RepHome({refresh,user,navigate}:Any){
   const rollingStart=new Date(rollingEnd+'T00:00:00Z');
   rollingStart.setUTCDate(rollingStart.getUTCDate()-6);
   const lastSevenFrom=rollingStart.toISOString().slice(0,10);
-  const {data:workspace,error:workspaceError}=useData('/rep-workspace-summary',refresh);
+  const {data:workspace,error:workspaceError}=useData('/rep-workspace-summary?view=home',refresh);
   const {data:plan,error:planError}=useData('/rep-plan?view=home',refresh);
   const {data:coverage,error:coverageError}=useData('/analytics/area-coverage',refresh);
   const {data:settings,error:settingsError}=useData('/settings',refresh);

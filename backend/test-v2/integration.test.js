@@ -667,6 +667,17 @@ test('PostgreSQL API isolation and GPS visits',{skip:process.env.RUN_DB_TESTS!==
     const afterTransferAdmin=await call('/analytics/frequency','GET',null,al.cookie);
     assert.deepEqual(afterTransferAdmin.data.items.filter(x=>x.id===da.id)
       .map(x=>x.done).sort((a,b)=>a-b),[2,2]);
+    // Verify both readers with historical team attribution after transfer.
+    const {getFrequency:compareFrequency,readFrequencyVisitRows}=require('../src/analytics-service');
+    async function checkFrequencyReaders(actor){
+      const normalize=result=>({...result,items:result.items.slice().sort((a,b)=>
+        String(a.teamId).localeCompare(String(b.teamId))||a.id.localeCompare(b.id)||
+        String(a.representatives?.[0]?.id).localeCompare(String(b.representatives?.[0]?.id)))});
+      assert.deepEqual(normalize(await compareFrequency(actor)),normalize(await compareFrequency(actor,{},readFrequencyVisitRows)));
+    }
+    await checkFrequencyReaders({id:rep.id,companyId:ca.id,role:'REP',teamId:rivalTeam.id});
+    await checkFrequencyReaders({companyId:ca.id,role:'TEAM_MANAGER',teamId:team.id});
+    await checkFrequencyReaders({companyId:ca.id,role:'COMPANY_ADMIN'});
     // Archival is state change only: no doctor or existing VisitTarget is deleted.
     const dashboardBeforeArchive=await call('/dashboard','GET',null,al.cookie);
     assert.equal(dashboardBeforeArchive.status,200);
@@ -1580,6 +1591,9 @@ test('PostgreSQL API isolation and GPS visits',{skip:process.env.RUN_DB_TESTS!==
     assert.equal(achievedB.done,2);
     assert.equal(achievedA.coverage,100);
     assert.equal(achievedB.coverage,100);
+    // Compare full output including explicit personal goals and team quotas.
+    await checkFrequencyReaders({companyId:ca.id,role:'COMPANY_ADMIN'});
+    await checkFrequencyReaders({id:quotaA.id,companyId:ca.id,role:'REP',teamId:quotaTeam.id});
     assert.equal(await prisma.visitTarget.count({
       where:{doctorId:quotaDoctor.id}
     }),5,'Only five actual VisitTarget rows are stored, not duplicated per goal');

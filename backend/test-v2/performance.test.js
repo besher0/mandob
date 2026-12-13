@@ -119,6 +119,27 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
     const frequency=await measure('frequencyMs',()=>getFrequency(admin));
     assert.equal(frequency.items.length,doctors.length);
     assert.equal(frequency.items.reduce((n,x)=>n+x.done,0),visits.length);
+    const {readFrequencyVisitRows}=require('../src/analytics-service');
+    const oldFrequency=()=>getFrequency(admin,{},readFrequencyVisitRows);
+    const newFrequency=()=>getFrequency(admin);
+    const normalizeFrequency=result=>({...result,items:result.items.slice().sort((a,b)=>
+      String(a.teamId).localeCompare(String(b.teamId))||a.id.localeCompare(b.id))});
+    assert.deepEqual(normalizeFrequency(frequency),normalizeFrequency(await oldFrequency()));
+    const frequencyTimings={old:[],grouped:[]};
+    for(let i=0;i<6;i++){
+      for(const [key,read] of i%2?[['grouped',newFrequency],['old',oldFrequency]]:[['old',oldFrequency],['grouped',newFrequency]]){
+        const started=performance.now();
+        const result=await read();
+        assert.deepEqual(normalizeFrequency(result),normalizeFrequency(frequency));
+        frequencyTimings[key].push(performance.now()-started);
+      }
+    }
+    const freqMedian=values=>{const sorted=values.slice().sort((a,b)=>a-b);
+      return Number(((sorted[2]+sorted[3])/2).toFixed(2));};
+    console.log('MANDOB_FREQUENCY_GROUPING '+JSON.stringify({
+      visits:visits.length,doctors:doctors.length,
+      oldMedianMs:freqMedian(frequencyTimings.old),groupedMedianMs:freqMedian(frequencyTimings.grouped)
+    }));
     const {readAreaVisitCounts,computeAreaCoverage}=require('../src/area-coverage-service');
     const areaScope={companyId:company.id,doctorIds:doctors.map(d=>d.id),
       teamIds:[team.id],soloIds:[],from:new Date(frequency.periodStart),to:new Date(frequency.periodEnd)};

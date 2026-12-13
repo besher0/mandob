@@ -92,3 +92,7 @@ The representative home now uses the existing report route with view=target-coun
 ## Area coverage database aggregation
 
 The area coverage service now groups authorized medical visit targets in PostgreSQL by historical team (or solo representative), doctor and recorded area. Parameterized filters preserve the company, cycle, medical type and visible historical scope. It retains the existing 100,000 raw-record cap, preserves unknown historical areas, and keeps capped per-area and deduplicated team calculations in the existing pure function. There are no migrations or caches. CI compares the grouped result to the previous paginated row reader on the same fixtures, including null areas, and reports paired medians. Do not equate synthetic SQL timing with production page latency.
+
+## Frequency report aggregation
+
+Frequency now aggregates by doctor, historical team and actual representative inside PostgreSQL. The existing scoped predicates (team, solo and personal-goal history), cycle intersection, archived-doctor rules and goal calculations are retained. For exceptionally large grouped sets above 100,000 rows, the service falls back to the existing paginated reader rather than imposing a new business limit or truncating counts. No schema changes or cross-request cache. Tests compare complete report output with the old reader on the same fixtures, including team transfers and individual quotas. CI reports alternating median execution times for the full frequency report; production timing requires independent measurement.

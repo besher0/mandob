@@ -14,7 +14,8 @@
     "check": "node scripts/check-js.js",
     "test": "node --require ./test-v2/test-environment.js --test --test-concurrency=1 test-v2/*.test.js",
     "test:coverage": "node --require ./test-v2/test-environment.js --experimental-test-coverage --test-coverage-include=\"src/**/*.js\" --test --test-concurrency=1 test-v2/*.test.js",
-    "health:probe": "node scripts/health-probe.js"
+    "health:probe": "node scripts/health-probe.js",
+    "deployment:probe": "node scripts/deployment-probe.js"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",

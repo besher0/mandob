@@ -12,9 +12,8 @@ function canReadSubmittedReport(user,report){
     report.teamIdAtSubmission===user.teamId;
   return false;
 }
-// Values are always calculated on the server from saved visits and targets.
-// Only the detailed snapshot is persisted/sent; summary preview stays lightweight.
-async function calculateRepReport(user,query,includeRows=false){
+// Both report views validate exactly the same scope and date window.
+function repReportWindow(user,query){
   requireRole(user,['REP']);
   const from=asDate(query?.from),to=asDate(query?.to);
   if(from>to)throw new HttpError(400,'تاريخ نهاية التقرير قبل تاريخ البداية');
@@ -22,6 +21,20 @@ async function calculateRepReport(user,query,includeRows=false){
   if(spanDays>366)throw new HttpError(400,'الفترة المحددة للتقرير أطول من سنة');
   const c=companyId(user),where={companyId:c,repId:user.id,
     visitDate:{gte:from,lte:to}};
+  return {from,to,c,where};
+}
+// Home needs only the target count. Do not fetch doctor assignments, goals,
+// cycle coverage, detailed visit rows or working-day settings for this view.
+async function countRepReportTargets(user,query){
+  const {from,to,where}=repReportWindow(user,query);
+  const totalTargets=await prisma.visitTarget.count({
+    where:{visit:{...where,type:{in:['DOCTOR','PHARMACY','HOSPITAL']}}}
+  });
+  return {from:formatDate(from),to:formatDate(to),totalTargets};
+}
+// Full reports retain their existing calculation and public contract.
+async function calculateRepReport(user,query,includeRows=false){
+  const {from,to,c,where}=repReportWindow(user,query);
   const types=['DOCTOR','PHARMACY','HOSPITAL'];
   const [doctorWhere,tours, ...rest]=await Promise.all([
     scopedDoctorFilter(user),
@@ -83,4 +96,4 @@ async function calculateRepReport(user,query,includeRows=false){
   }))};
 }
 
-module.exports={canReadSubmittedReport,calculateRepReport};
+module.exports={canReadSubmittedReport,calculateRepReport,countRepReportTargets};

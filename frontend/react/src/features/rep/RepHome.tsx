@@ -22,8 +22,8 @@ function RepHome({refresh,user,navigate}:Any){
   // before its start even when they fall inside the rolling seven-day window.
   const cycleStart=String(settings?.cycleStart||'').slice(0,10);
   const rollingFrom=cycleStart&&cycleStart>lastSevenFrom?cycleStart:lastSevenFrom;
-  const {data:rollingWeek}=useData(settings&&(!cycleStart||cycleStart<=rollingEnd)?
-    '/rep-report?from='+rollingFrom+'&to='+rollingEnd:null,refresh);
+  const {data:rollingWeek,error:rollingWeekError}=useData(settings&&(!cycleStart||cycleStart<=rollingEnd)?
+    '/rep-report?from='+rollingFrom+'&to='+rollingEnd+'&view=target-count':null,refresh);
   const {data:assignedAreas,error:assignedAreaError}=useData('/areas',refresh);
   const groupKey=user.teamId?'team:'+user.teamId:'rep:'+user.id;
   const team=(coverage?.teamTotals||[]).find((row:Any)=>row.groupKey===groupKey)||null;
@@ -67,7 +67,7 @@ function RepHome({refresh,user,navigate}:Any){
     .map((area:Any)=>area.name);
   const personalCoverage=workspace?.doctors?.coverage;
   const errors=[weeklyError,workspaceError,planError,coverageError,frequencyError,
-    settingsError,assignedAreaError].filter(Boolean);
+    settingsError,assignedAreaError,rollingWeekError].filter(Boolean);
   const cards=[
     {id:'doctors',title:'الأطباء',
       caption:'قائمة الأطباء مع التصنيف والاختصاص وتكرار الزيارة.',tone:'doctors',

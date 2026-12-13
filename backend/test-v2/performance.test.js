@@ -118,6 +118,29 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
     const frequency=await measure('frequencyMs',()=>getFrequency(admin));
     assert.equal(frequency.items.length,doctors.length);
     assert.equal(frequency.items.reduce((n,x)=>n+x.done,0),visits.length);
+    // Compare the exact weekly-home target count with a complete report,
+    // alternating both paths on the same fixtures after warmup.
+    const {calculateRepReport,countRepReportTargets}=require('../src/rep-report-service');
+    const window={from:'2026-10-01',to:'2026-10-07'};
+    const fullReport=()=>calculateRepReport(rep,window);
+    const targetCount=()=>countRepReportTargets(rep,window);
+    const full=await fullReport(),light=await targetCount();
+    assert.equal(light.totalTargets,visits.length);
+    assert.equal(light.totalTargets,full.totalTargets);
+    const times={full:[],light:[]};
+    for(let i=0;i<8;i++){
+      for(const [key,read] of i%2?[['light',targetCount],['full',fullReport]]:[['full',fullReport],['light',targetCount]]){
+        const started=performance.now(),result=await read();
+        assert.equal(result.totalTargets,full.totalTargets);
+        times[key].push(performance.now()-started);
+      }
+    }
+    const median=values=>{const sorted=values.slice().sort((a,b)=>a-b);
+      return Number(((sorted[3]+sorted[4])/2).toFixed(2));};
+    console.log('MANDOB_REP_HOME_COUNT '+JSON.stringify({
+      fullMedianMs:median(times.full),lightMedianMs:median(times.light),
+      fullBytes:Buffer.byteLength(JSON.stringify(full)),lightBytes:Buffer.byteLength(JSON.stringify(light))
+    }));
     if(process.env.RUN_LOAD_TESTS==='1'){
       // Reuse only this isolated synthetic admin; measure simultaneous
       // authenticated read requests, not a claim about distinct real users.

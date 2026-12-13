@@ -3,12 +3,17 @@ const {Prisma}=require('@prisma/client');
 const {prisma,HttpError,requireRole,companyId,asDate,safeInt}=require('./auth');
 const {validId,formatDate}=require('./route-helpers');
 const {checkedInput}=require('./request-validation');
-const {canReadSubmittedReport,calculateRepReport}=require('./rep-report-service');
+const {canReadSubmittedReport,calculateRepReport,countRepReportTargets}=require('./rep-report-service');
 const {visitReport,exportVisitsXlsx}=require('./report-service');
 const {withSpreadsheetWork}=require('./spreadsheet-limiter');
 
 function registerReportRoutes(route,auditWrite){
   route('get','/api/rep-report',async(req,res)=>{
+    if(req.query.view!==undefined){
+      if(req.query.view!=='target-count'||req.query.details==='true')
+        throw new HttpError(400,'نوع عرض التقرير غير صالح');
+      return res.json(await countRepReportTargets(req.user,req.query));
+    }
     res.json(await calculateRepReport(req.user,req.query,req.query?.details==='true'));
   });
   route('post','/api/rep-reports',async(req,res)=>{

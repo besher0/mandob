@@ -82,3 +82,9 @@ Route implementations are lazy-loaded behind the existing authenticated layout. 
 ## Controlled visit query experiment
 
 The optional Visit relation strategy benchmark workflow enables Prisma relationJoins only in the disposable CI-generated client. It compares query and join on identical PostgreSQL fixtures (1,200 rounds, three medical targets and two products per round, plus a separate company), checks normalized response parity across role scopes, paging, historical areas and sample allocations, then alternates six timed batches at 1/20/50 concurrent queries. The active schema, runtime endpoint, database migrations and client remain unchanged. The results measure query execution under controlled synthetic workloads, not end-to-end production latency. A preview feature should not be promoted merely because a single timing sample is faster; review feature maturity, repeated benchmarks and full integration behavior first.
+
+## Visit strategy and representative weekly count — 2026-12-13
+
+Controlled benchmark run 49099421283 confirmed query/join response parity, but the existing query strategy was faster (p95 9.15/70.88/172.7 ms at 1/20/50 concurrent queries; preview join 42.19/370.27/740.34 ms). Retain the current production query strategy and do not enable relationJoins. This is a synthetic workload, not production timing.
+
+The representative home now uses the existing report route with view=target-count for its rolling seven-day count. It performs one scoped VisitTarget count instead of calculating the full report and current-cycle coverage again. Date validation, inclusive range, representative/company scope, visit-type semantics and other report responses are unchanged. Integration checks compare the new result to the complete report, including foreign-account isolation and invalid dates. An alternating same-fixture benchmark reports median execution time and serialized response bytes for both views.

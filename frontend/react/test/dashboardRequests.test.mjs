@@ -27,3 +27,9 @@ test('company home requests the area-only projection of the weekly report',()=>{
   const home=read('features/company/CompanyDashboard.tsx');
   assert.match(home,/&view=area-targets/);
 });
+
+test('representative home uses count-only weekly report view',()=>{
+  const home=read('features/rep/RepHome.tsx');
+  assert.match(home,/&view=target-count/);
+  assert.match(home,/rollingWeek\.totalTargets/);
+});

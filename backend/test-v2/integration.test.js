@@ -544,6 +544,19 @@ test('PostgreSQL API isolation and GPS visits',{skip:process.env.RUN_DB_TESTS!==
     const foreignReport=await call('/rep-report'+reportRange,'GET',null,ol.cookie);
     assert.equal(foreignReport.status,200);
     assert.equal(foreignReport.data.totalTargets,0,'Report may not leak foreign visits');
+    const countPath='/rep-report'+reportRange+'&view=target-count';
+    for(const [cookie,full] of [[rl.cookie,ownReport.data],[ol.cookie,foreignReport.data]]){
+      const count=await call(countPath,'GET',null,cookie);
+      assert.equal(count.status,200,JSON.stringify(count.data));
+      assert.deepEqual(count.data,{from:full.from,to:full.to,totalTargets:full.totalTargets});
+    }
+    assert.equal((await call(countPath)).status,401);
+    assert.equal((await call(countPath,'GET',null,al.cookie)).status,403);
+    assert.equal((await call(countPath+'&details=true','GET',null,rl.cookie)).status,400);
+    assert.equal((await call('/rep-report?from=2026-12-01&to=2026-11-01&view=target-count',
+      'GET',null,rl.cookie)).status,400);
+    assert.equal((await call('/rep-report?from=2025-01-01&to=2026-12-31&view=target-count',
+      'GET',null,rl.cookie)).status,400);
     assert.equal((await call('/rep-report?from=2026-12-01&to=2026-11-01',
       'GET',null,rl.cookie)).status,400);
     assert.equal((await call('/rep-report?from=2025-01-01&to=2026-12-31',

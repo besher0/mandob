@@ -15,7 +15,7 @@ function safeCell(value){
   // Prevent spreadsheet formula injection when rendering user-controlled labels.
   return /^[\s]*[=+\-@]/.test(text)?"'"+text:text;
 }
-async function visitReport(user,query){
+async function visitReport(user,query,{areaTargetsOnly=false}={}){
   if(!['COMPANY_ADMIN','TEAM_MANAGER'].includes(user.role))
     throw new HttpError(403,'التقارير التفصيلية للمدير فقط');
   const company=companyId(user),{from,to}=checkedWindow(query);
@@ -45,6 +45,16 @@ async function visitReport(user,query){
       {targets:{some:{pharmacy:{name:match}}}},
       {targets:{some:{hospital:{name:match}}}},
       {targets:{some:{areaAtVisit:{name:match}}}}]}];
+  }
+  // Dashboard needs only the recorded target areas, not names, GPS or report summaries.
+  // Reuse every authorization, date and search filter and the existing row limit.
+  if(areaTargetsOnly){
+    const records=await prisma.visit.findMany({where,
+      orderBy:[{visitDate:'desc'},{createdAt:'desc'},{id:'desc'}],take:5001,
+      select:{id:true,targets:{select:{areaIdAtVisit:true}}}});
+    if(records.length>5000)throw new HttpError(413,'عدد الجولات كبير، قلّل فترة التقرير');
+    return {from:from.toISOString().slice(0,10),to:to.toISOString().slice(0,10),
+      total:records.length,rows:records.map(row=>({id:row.id,targetDetails:row.targets}))};
   }
   const records=await prisma.visit.findMany({
     where,orderBy:[{visitDate:'desc'},{createdAt:'desc'},{id:'desc'}],

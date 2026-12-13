@@ -22,3 +22,8 @@ test('company home avoids unused dashboard and frequency payloads',()=>{
   assert.match(home,/useData\('\/analytics\/area-coverage'/);
   assert.match(home,/governorates\.filter\(gov=>governorate==='all'\|\|gov===governorate\)\.map/);
 });
+
+test('company home requests the area-only projection of the weekly report',()=>{
+  const home=read('features/company/CompanyDashboard.tsx');
+  assert.match(home,/&view=area-targets/);
+});

@@ -93,7 +93,9 @@ function registerReportRoutes(route,auditWrite){
   });
 
   route('get','/api/reports/visits',async(req,res)=>{
-    res.json(await visitReport(req.user,req.query));
+    if(req.query.view!==undefined&&req.query.view!=='area-targets')
+      throw new HttpError(400,'نوع عرض التقرير غير صالح');
+    res.json(await visitReport(req.user,req.query,{areaTargetsOnly:req.query.view==='area-targets'}));
   });
   route('get','/api/reports/visits.xlsx',async(req,res)=>{
     const {report,data}=await withSpreadsheetWork(async()=>{

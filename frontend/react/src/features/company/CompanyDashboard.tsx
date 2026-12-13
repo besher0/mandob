@@ -11,7 +11,7 @@ function CompanyAdminDashboard({refresh,user,navigate,governorate}:Any){
   const {data:coverage,error:coverageError}=useData('/analytics/area-coverage',refresh);
   const {data:companyProducts,error:companyProductsError}=useData('/products',refresh);
   const {data:visitReport,error:visitError}=useData(
-    '/reports/visits?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to),refresh);
+    '/reports/visits?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to)+'&view=area-targets',refresh);
   const governorates:string[]=[...new Set<string>((areas||[]).map((area:Any)=>companyCity(area)))].sort((a,b)=>a.localeCompare(b,'ar'));
   const repRows=(users||[]).filter((row:Any)=>row.role==='REP');
   const managerRows=(users||[]).filter((row:Any)=>row.role==='TEAM_MANAGER');

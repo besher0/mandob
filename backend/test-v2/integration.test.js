@@ -1132,6 +1132,25 @@ test('PostgreSQL API isolation and GPS visits',{skip:process.env.RUN_DB_TESTS!==
     assert.equal(foreignCompanyReport.status,200);
     assert.equal(foreignCompanyReport.data.total,0,
       'No foreign-company visit history may leak to another company');
+    // The light dashboard report must be an exact projection of scoped details.
+    const lightUrl=url+'&view=area-targets';
+    assert.equal((await call(lightUrl)).status,401);
+    assert.equal((await call(lightUrl,'GET',null,rl.cookie)).status,403);
+    assert.equal((await call(url+'&view=unknown','GET',null,al.cookie)).status,400);
+    for(const [cookie,full] of [[al.cookie,companyReport.data],
+      [oldManagerSession.cookie,oldTeamReport.data],[foreignLogin.cookie,foreignCompanyReport.data]]){
+      const light=await call(lightUrl,'GET',null,cookie);
+      assert.equal(light.status,200,JSON.stringify(light.data));
+      assert.deepEqual(Object.keys(light.data).sort(),['from','rows','to','total']);
+      assert.equal(light.data.total,full.total);
+      const project=rows=>rows.map(row=>({id:row.id,areas:row.targetDetails.map(t=>t.areaIdAtVisit||null)
+        .sort((a,b)=>String(a).localeCompare(String(b)))}));
+      assert.deepEqual(project(light.data.rows),project(full.rows));
+      for(const row of light.data.rows){
+        assert.deepEqual(Object.keys(row).sort(),['id','targetDetails']);
+        for(const target of row.targetDetails)assert.deepEqual(Object.keys(target),['areaIdAtVisit']);
+      }
+    }
     const excelUrl='/api/reports/visits.xlsx?from='+reportDate+'&to='+reportDate;
     const unauthorizedExport=await fetch(base+excelUrl,{
       headers:{Cookie:rl.cookie}

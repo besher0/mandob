@@ -203,7 +203,7 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
     if(process.env.RUN_LOAD_TESTS==='1'){
       // Reuse only this isolated synthetic admin; measure simultaneous
       // authenticated read requests, not a claim about distinct real users.
-      const {app}=require('../src/app');
+      const isolated=process.env.RUN_ISOLATED_LOAD_TESTS==='1';
       const token=randomBytes(32).toString('hex');
       await prisma.authSession.create({data:{
         tokenHash:createHash('sha256').update(token).digest('hex'),
@@ -216,9 +216,15 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
       await new Promise((resolve,reject)=>authenticate(requestContext,{},error=>error?reject(error):resolve()));
       assert.equal(requestContext.user.id,admin.id);
       assert.equal(Object.hasOwn(requestContext.user,'passwordHash'),false);
-      const server=app.listen(0,'127.0.0.1');
-      await once(server,'listening');
-      const base='http://127.0.0.1:'+server.address().port;
+      let server,isolatedServer;
+      if(isolated){
+        isolatedServer=await require('./isolated-load-server').launchIsolatedLoadServer();
+      }else{
+        const {app}=require('../src/app');
+        server=app.listen(0,'127.0.0.1');
+        await once(server,'listening');
+      }
+      const base=isolatedServer?.base||'http://127.0.0.1:'+server.address().port;
       const endpoints=['/api/me','/api/visits?limit=20&offset=0',
         '/api/leaves?limit=20&offset=0','/api/dashboard'];
       async function request(index,session={token,userId:admin.id}){
@@ -277,6 +283,7 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
           const results=[];
           try{
             for(const concurrentUsers of [50,100,250]){
+              if(isolatedServer)await isolatedServer.start();
               const started=performance.now(),deadline=started+5000;
               const cpuStart=process.cpuUsage();
               const lag=monitorEventLoopDelay({resolution:20});
@@ -289,6 +296,7 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
               }))).flat();
               lag.disable();
               const elapsed=performance.now()-started,cpu=process.cpuUsage(cpuStart);
+              const apiMetrics=isolatedServer?await isolatedServer.finish():null;
               const perEndpoint=endpoints.map(path=>{
                 const rows=samples.filter(row=>row.path===path);
                 const ms=rows.map(row=>row.ms).sort((a,b)=>a-b);
@@ -305,13 +313,15 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
                 p95Ms:percentile(.95),p99Ms:percentile(.99),
                 requestsPerSecond:Number((samples.length*1000/elapsed).toFixed(1)),
                 rssMiB:Number((process.memoryUsage().rss/1048576).toFixed(1)),
-                combinedProcessCpuPercent:Number(((cpu.user+cpu.system)/1000/elapsed*100).toFixed(1)),
-                eventLoopP95Ms:Number((lag.percentile(95)/1e6).toFixed(1)),
+                ...(isolated?{clientProcessCpuPercent:Number(((cpu.user+cpu.system)/1000/elapsed*100).toFixed(1)),
+                  clientEventLoopP95Ms:Number((lag.percentile(95)/1e6).toFixed(1)),...apiMetrics}:
+                  {combinedProcessCpuPercent:Number(((cpu.user+cpu.system)/1000/elapsed*100).toFixed(1)),
+                    eventLoopP95Ms:Number((lag.percentile(95)/1e6).toFixed(1))}),
                 perEndpoint};
               assert.equal(perEndpoint.reduce((n,row)=>n+row.requests,0),samples.length);
               assert.equal(perEndpoint.reduce((n,row)=>n+row.failed,0),failed);
               results.push(result);
-              console.log('MANDOB_MULTI_USER_LOAD '+JSON.stringify(result));
+              console.log((isolated?'MANDOB_ISOLATED_MULTI_USER_LOAD ':'MANDOB_MULTI_USER_LOAD ')+JSON.stringify(result));
               // Report overload, but fail any cross-user or invalid success.
               assert.ok(samples.every(row=>row.status!==200||row.valid),
                 'A successful response did not match its authenticated user or expected shape');
@@ -325,7 +335,8 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
           }
         }
       }finally{
-        await new Promise(resolve=>{server.close(resolve);server.closeAllConnections()});
+        if(isolatedServer)await isolatedServer.stop();
+        else await new Promise(resolve=>{server.close(resolve);server.closeAllConnections()});
         await prisma.authSession.deleteMany({where:{userId:admin.id}});
       }
     }

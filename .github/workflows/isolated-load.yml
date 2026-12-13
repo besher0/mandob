@@ -1,0 +1,50 @@
+name: Isolated API load diagnostics
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/isolated-load.yml'
+      - 'backend/test-v2/isolated-load-server.js'
+      - 'backend/test-v2/load-server-child.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: mandob
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: mandob_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mandob -d mandob_test"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql://mandob:test@localhost:5432/mandob_test?schema=public
+      WEB_ORIGIN: http://localhost:5173
+      NODE_ENV: test
+      RUN_DB_TESTS: "1"
+      RUN_PERF_TESTS: "1"
+      RUN_LOAD_TESTS: "1"
+      RUN_SUSTAINED_LOAD_TESTS: "1"
+      RUN_ISOLATED_LOAD_TESTS: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+      - run: node --require ./test-v2/test-environment.js --test test-v2/performance.test.js

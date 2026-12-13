@@ -96,3 +96,7 @@ The area coverage service now groups authorized medical visit targets in Postgre
 ## Frequency report aggregation
 
 Frequency now aggregates by doctor, historical team and actual representative inside PostgreSQL. The existing scoped predicates (team, solo and personal-goal history), cycle intersection, archived-doctor rules and goal calculations are retained. For exceptionally large grouped sets above 100,000 rows, the service falls back to the existing paginated reader rather than imposing a new business limit or truncating counts. No schema changes or cross-request cache. Tests compare complete report output with the old reader on the same fixtures, including team transfers and individual quotas. CI reports alternating median execution times for the full frequency report; production timing requires independent measurement.
+
+## Isolated API load diagnostics
+
+The optional isolated-load workflow runs the existing authenticated synthetic HTTP workload against a separate loopback API child process. The API and generator report CPU and event-loop delay independently; the API additionally reports memory and aggregate request-handler timing/status. It preserves the same synthetic fixtures and 50/100/250-user stages and shuts down the child before deleting fixtures. This isolates Node processes, not hardware: PostgreSQL and both processes still share the CI runner. The existing normal CI load test remains unchanged when the optional flag is disabled. Neither test establishes production capacity or a long-duration soak result.

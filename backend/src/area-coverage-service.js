@@ -1,6 +1,7 @@
 'use strict';
 const {prisma,companyId,HttpError}=require('./auth');
 const {getFrequency}=require('./analytics-service');
+const {Prisma}=require('@prisma/client');
 
 const groupKey=(item)=>item.teamId?'team:'+item.teamId:
   item.representatives?.[0]?.id?'rep:'+item.representatives[0].id:null;
@@ -36,18 +37,19 @@ function computeAreaCoverage(frequency,doctors,repAreas,records,areaNames){
   const counts=new Map(),historicalAreas=new Map(),unattributed=new Map();
   for(const row of records){
     if(!row.doctorId)continue;
+    const quantity=row.count??1;
     const key=row.visit.teamIdAtVisit?'team:'+row.visit.teamIdAtVisit:
       'rep:'+row.visit.repId;
     if(!groups.has(key))continue;
     if(!row.areaIdAtVisit){
-      unattributed.set(key,(unattributed.get(key)||0)+1);
+      unattributed.set(key,(unattributed.get(key)||0)+quantity);
       continue;
     }
     const pair=key+':'+row.doctorId;
     if(!historicalAreas.has(pair))historicalAreas.set(pair,new Set());
     historicalAreas.get(pair).add(row.areaIdAtVisit);
     const count=countKey(key,row.doctorId,row.areaIdAtVisit);
-    counts.set(count,(counts.get(count)||0)+1);
+    counts.set(count,(counts.get(count)||0)+quantity);
   }
 
   const areaRows=new Map(),teamTotals=[];
@@ -97,6 +99,39 @@ function computeAreaCoverage(frequency,doctors,repAreas,records,areaNames){
     unattributedHistoricalVisits:[...unattributed.values()].reduce((n,c)=>n+c,0)};
 }
 
+// Aggregate only records in the authorized historical team/solo scope.
+// A representative's present team is deliberately not joined here.
+async function readAreaVisitCounts(db,{companyId:company,doctorIds,teamIds,soloIds,from,to}){
+  if(!doctorIds.length||(!teamIds.length&&!soloIds.length))return [];
+  const visibility=[
+    ...(teamIds.length?[Prisma.sql`v."teamIdAtVisit" IN (${Prisma.join(teamIds)})`]:[]),
+    ...(soloIds.length?[Prisma.sql`(v."teamIdAtVisit" IS NULL AND v."repId" IN (${Prisma.join(soloIds)}))`]:[])
+  ];
+  const rows=await db.$queryRaw(Prisma.sql`
+    SELECT t."doctorId",t."areaIdAtVisit",v."teamIdAtVisit",
+      CASE WHEN v."teamIdAtVisit" IS NULL THEN v."repId" ELSE NULL END AS "repId",
+      COUNT(*)::bigint AS "count"
+    FROM "VisitTarget" t
+    JOIN "Visit" v ON v.id=t."visitId"
+    WHERE v."companyId"=${company} AND v."type"='DOCTOR'
+      AND v."visitDate">=${from} AND v."visitDate"<=${to}
+      AND t."doctorId" IN (${Prisma.join(doctorIds)})
+      AND (${Prisma.join(visibility,' OR ')})
+    GROUP BY t."doctorId",t."areaIdAtVisit",v."teamIdAtVisit",
+      CASE WHEN v."teamIdAtVisit" IS NULL THEN v."repId" ELSE NULL END
+    ORDER BY MIN(t.id)
+    LIMIT 100001
+  `);
+  // Preserve the existing limit on actual target records, not grouped rows.
+  let total=0n;
+  for(const row of rows){
+    total+=BigInt(row.count);
+    if(total>100000n)throw new HttpError(413,'تقرير تغطية المناطق كبير؛ يلزم فلترة إضافية');
+  }
+  return rows.map(row=>({doctorId:row.doctorId,areaIdAtVisit:row.areaIdAtVisit,
+    visit:{teamIdAtVisit:row.teamIdAtVisit,repId:row.repId},count:Number(row.count)}));
+}
+
 async function getAreaCoverage(user,precomputedFrequency=null){
   const c=companyId(user);
   const frequency=precomputedFrequency||await getFrequency(user);
@@ -110,9 +145,6 @@ async function getAreaCoverage(user,precomputedFrequency=null){
   const keys=[...new Set(frequency.items.map(groupKey).filter(Boolean))];
   const teamIds=keys.filter(k=>k.startsWith('team:')).map(k=>k.slice(5));
   const soloIds=keys.filter(k=>k.startsWith('rep:')).map(k=>k.slice(4));
-  const visibility=[];
-  if(teamIds.length)visibility.push({teamIdAtVisit:{in:teamIds}});
-  if(soloIds.length)visibility.push({teamIdAtVisit:null,repId:{in:soloIds}});
   // Doctor links, representative areas and visit-time attribution are
   // independent reads. Keep historical/area counting in computeAreaCoverage.
   const [doctorRows,repAreas,records]=await Promise.all([
@@ -121,28 +153,9 @@ async function getAreaCoverage(user,precomputedFrequency=null){
     repIds.length?prisma.repArea.findMany({
       where:{repId:{in:repIds},rep:{companyId:c,role:'REP'}},
       select:{repId:true,areaId:true}}):Promise.resolve([]),
-    (async()=>{
-      const records=[];
-      let cursor;
-      if(visibility.length)for(;;){
-        const page=await prisma.visitTarget.findMany({
-          where:{doctorId:{in:ids},visit:{companyId:c,type:'DOCTOR',
-            visitDate:{gte:new Date(frequency.periodStart||frequency.cycleStart),
-              lte:new Date(frequency.periodEnd||frequency.cycleEnd)},
-            OR:visibility}},
-          select:{id:true,doctorId:true,areaIdAtVisit:true,
-            visit:{select:{repId:true,teamIdAtVisit:true}}},
-          orderBy:{id:'asc'},take:500,
-          ...(cursor?{cursor:{id:cursor},skip:1}:{})
-        });
-        records.push(...page);
-        if(records.length>100000)
-          throw new HttpError(413,'تقرير تغطية المناطق كبير؛ يلزم فلترة إضافية');
-        if(page.length<500)break;
-        cursor=page[page.length-1].id;
-      }
-      return records;
-    })()
+    readAreaVisitCounts(prisma,{companyId:c,doctorIds:ids,teamIds,soloIds,
+      from:new Date(frequency.periodStart||frequency.cycleStart),
+      to:new Date(frequency.periodEnd||frequency.cycleEnd)})
   ]);
   const doctors=new Map(doctorRows.map(x=>[x.id,x]));
   const idsForAreas=new Set(repAreas.map(x=>x.areaId));
@@ -160,4 +173,4 @@ async function getAreaCoverage(user,precomputedFrequency=null){
   };
 }
 
-module.exports={getAreaCoverage,computeAreaCoverage};
+module.exports={getAreaCoverage,computeAreaCoverage,readAreaVisitCounts};

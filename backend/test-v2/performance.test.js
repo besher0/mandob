@@ -53,7 +53,8 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
     }));
     await measure('seedVisitsMs',()=>prisma.visit.createMany({data:visits}));
     await measure('seedTargetsMs',()=>prisma.visitTarget.createMany({
-      data:visits.map((v,i)=>({visitId:v.id,doctorId:doctors[i%doctors.length].id}))
+      data:visits.map((v,i)=>({visitId:v.id,doctorId:doctors[i%doctors.length].id,
+        areaIdAtVisit:i%2===0?area.id:null}))
     }));
     const statuses=['REJECTED','PENDING','APPROVED'];
     const leaves=Array.from({length:1500},(_,i)=>{
@@ -118,6 +119,43 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
     const frequency=await measure('frequencyMs',()=>getFrequency(admin));
     assert.equal(frequency.items.length,doctors.length);
     assert.equal(frequency.items.reduce((n,x)=>n+x.done,0),visits.length);
+    const {readAreaVisitCounts,computeAreaCoverage}=require('../src/area-coverage-service');
+    const areaScope={companyId:company.id,doctorIds:doctors.map(d=>d.id),
+      teamIds:[team.id],soloIds:[],from:new Date(frequency.periodStart),to:new Date(frequency.periodEnd)};
+    async function oldAreaRows(){
+      const records=[];
+      let cursor;
+      for(;;){
+        const page=await prisma.visitTarget.findMany({where:{doctorId:{in:areaScope.doctorIds},
+          visit:{companyId:company.id,type:'DOCTOR',teamIdAtVisit:team.id,
+            visitDate:{gte:areaScope.from,lte:areaScope.to}}},
+          select:{id:true,doctorId:true,areaIdAtVisit:true,visit:{select:{repId:true,teamIdAtVisit:true}}},
+          orderBy:{id:'asc'},take:500,...(cursor?{cursor:{id:cursor},skip:1}:{})});
+        records.push(...page);
+        if(page.length<500)return records;
+        cursor=page.at(-1).id;
+      }
+    }
+    const groupedAreaRows=()=>readAreaVisitCounts(prisma,areaScope);
+    const rawArea=await oldAreaRows(),groupedArea=await groupedAreaRows();
+    assert.equal(rawArea.length,visits.length);
+    assert.equal(groupedArea.reduce((n,r)=>n+r.count,0),rawArea.length);
+    const doctorMap=new Map(doctors.map(d=>[d.id,{areaId:area.id,doctorAreas:[]}]));
+    const summarize=rows=>computeAreaCoverage(frequency,doctorMap,
+      [{repId:rep.id,areaId:area.id}],rows,new Map([[area.id,area.name]]));
+    assert.deepEqual(summarize(groupedArea),summarize(rawArea));
+    const areaTimings={raw:[],grouped:[]};
+    for(let i=0;i<6;i++){
+      for(const [key,read] of i%2?[['grouped',groupedAreaRows],['raw',oldAreaRows]]:[['raw',oldAreaRows],['grouped',groupedAreaRows]]){
+        const start=performance.now();await read();areaTimings[key].push(performance.now()-start);
+      }
+    }
+    const areaMedian=values=>{const sorted=values.slice().sort((a,b)=>a-b);
+      return Number(((sorted[2]+sorted[3])/2).toFixed(2));};
+    console.log('MANDOB_AREA_GROUPING '+JSON.stringify({
+      rawRows:rawArea.length,groupedRows:groupedArea.length,
+      rawMedianMs:areaMedian(areaTimings.raw),groupedMedianMs:areaMedian(areaTimings.grouped)
+    }));
     // Compare the exact weekly-home target count with a complete report,
     // alternating both paths on the same fixtures after warmup.
     const {calculateRepReport,countRepReportTargets}=require('../src/rep-report-service');

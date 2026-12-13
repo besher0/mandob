@@ -116,6 +116,27 @@ test('synthetic PostgreSQL visit, leave and frequency performance smoke',{
       select:{id:true}
     }));
     assert.ok(overlap,'Expected an active leave overlap in seeded records');
+    const {getDashboard}=require('../src/dashboard-service');
+    const oldDashboard=()=>getDashboard(admin,{compactCompany:false});
+    const newDashboard=()=>getDashboard(admin);
+    const expectedDashboard=await oldDashboard();
+    assert.deepEqual(await newDashboard(),expectedDashboard);
+    assert.equal(expectedDashboard.visits,visits.length);
+    assert.equal(expectedDashboard.doctors,doctors.length);
+    const dashboardTimes={old:[],compact:[]};
+    for(let i=0;i<8;i++){
+      for(const [key,read] of i%2?[['compact',newDashboard],['old',oldDashboard]]:[['old',oldDashboard],['compact',newDashboard]]){
+        const started=performance.now();
+        const result=await read();
+        assert.deepEqual(result,expectedDashboard);
+        dashboardTimes[key].push(performance.now()-started);
+      }
+    }
+    const dashboardMedian=values=>{const sorted=values.slice().sort((a,b)=>a-b);
+      return Number(((sorted[3]+sorted[4])/2).toFixed(2));};
+    console.log('MANDOB_DASHBOARD_COUNTS '+JSON.stringify({
+      oldMedianMs:dashboardMedian(dashboardTimes.old),compactMedianMs:dashboardMedian(dashboardTimes.compact)
+    }));
     const frequency=await measure('frequencyMs',()=>getFrequency(admin));
     assert.equal(frequency.items.length,doctors.length);
     assert.equal(frequency.items.reduce((n,x)=>n+x.done,0),visits.length);

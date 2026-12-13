@@ -681,6 +681,12 @@ test('PostgreSQL API isolation and GPS visits',{skip:process.env.RUN_DB_TESTS!==
     // Archival is state change only: no doctor or existing VisitTarget is deleted.
     const dashboardBeforeArchive=await call('/dashboard','GET',null,al.cookie);
     assert.equal(dashboardBeforeArchive.status,200);
+    const {getDashboard:compareDashboard}=require('../src/dashboard-service');
+    const dashboardActor={id:admin.id,companyId:ca.id,role:'COMPANY_ADMIN'};
+    assert.deepEqual(dashboardBeforeArchive.data,await compareDashboard(dashboardActor,{compactCompany:false}));
+    assert.deepEqual(await compareDashboard(dashboardActor),await compareDashboard(dashboardActor,{compactCompany:false}));
+    const otherCompanyDashboard=await compareDashboard({companyId:cb.id,role:'COMPANY_ADMIN'});
+    assert.deepEqual(otherCompanyDashboard,await compareDashboard({companyId:cb.id,role:'COMPANY_ADMIN'},{compactCompany:false}));
     assert.equal((await call('/doctors/'+da.id+'/status','PATCH',{active:false},rl.cookie)).status,403,
       'Only company admin may archive doctors');
     assert.equal((await call('/doctors/'+da.id+'/status','PATCH',{active:false},ol.cookie)).status,403,
@@ -691,6 +697,7 @@ test('PostgreSQL API isolation and GPS visits',{skip:process.env.RUN_DB_TESTS!==
     assert.equal(archived.status,200,JSON.stringify(archived.data));
     assert.equal(archived.data.active,false);
     const dashboardAfterArchive=await call('/dashboard','GET',null,al.cookie);
+    assert.deepEqual(dashboardAfterArchive.data,await compareDashboard(dashboardActor,{compactCompany:false}));
     assert.equal(dashboardAfterArchive.data.doctors,dashboardBeforeArchive.data.doctors-1,
       'Dashboard excludes archived doctor just like the active doctor directory');
     assert.equal(await prisma.doctor.count({where:{id:da.id}}),1,

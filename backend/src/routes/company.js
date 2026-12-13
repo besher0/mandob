@@ -1,7 +1,7 @@
 'use strict';
-const {prisma,HttpError,requireRole,companyId,scope,visitScope,requireString,hashPasswordAsync,publicUser}=require('../auth');
+const {prisma,HttpError,requireRole,companyId,requireString,hashPasswordAsync,publicUser}=require('../auth');
 const {validId,requireCompany}=require('../route-helpers');
-const {repFilter,entityFilter,scopedDoctorFilter}=require('../medical-scope');
+const {getDashboard}=require('../dashboard-service');
 const {checkedInput}=require('../request-validation');
 const {auditWrite}=require('../route-policy');
 
@@ -37,25 +37,8 @@ function registerCompanyRoutes(route){
   });
 
   route('get','/api/dashboard',async(req,res)=>{
-    const company= requireCompany(req), rwhere=repFilter(req.user), vwhere=visitScope(req.user), lwhere=scope(req.user);
-    const doctorWhere=await scopedDoctorFilter(req.user);
-    const reportWhere={companyId:company};
-    if(req.user.role==='TEAM_MANAGER')
-      reportWhere.teamIdAtSubmission=req.user.teamId||'__UNASSIGNED__';
-    if(req.user.role==='REP')reportWhere.repId=req.user.id;
-    const [reps,doctors,pharmacies,hospitals,visits,leaves,reports]=await Promise.all([
-      prisma.user.count({where:rwhere}),
-      // Dashboard totals match the default active medical directories.
-      // Archived records remain available to company admins via includeArchived.
-      prisma.doctor.count({where:{...doctorWhere,active:true}}),
-      prisma.pharmacy.count({where:{...entityFilter(req.user),active:true}}),
-      prisma.hospital.count({where:{...entityFilter(req.user),active:true}}),
-      prisma.visit.count({where:vwhere}),
-      prisma.leaveRequest.count({where:{...lwhere,status:'PENDING'}}),
-      prisma.repReportSubmission.count({where:reportWhere})
-    ]);
-    res.json({companyId:company,reps,doctors,pharmacies,hospitals,visits,
-      pendingLeaves:leaves,reports});
+    requireCompany(req);
+    res.json(await getDashboard(req.user));
   });
 }
 module.exports={registerCompanyRoutes};

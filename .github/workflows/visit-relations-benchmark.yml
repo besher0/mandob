@@ -1,0 +1,50 @@
+name: Visit relation strategy benchmark
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/visit-relations-benchmark.yml'
+      - 'backend/scripts/benchmark-visit-relations.test.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: mandob
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: mandob_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mandob -d mandob_test"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql://mandob:test@localhost:5432/mandob_test?schema=public
+      NODE_ENV: test
+      RUN_DB_TESTS: "1"
+      RUN_VISIT_RELATION_BENCHMARK: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Enable relationJoins in disposable generated client only
+        run: |
+          node -e 'const fs=require("node:fs");const p="prisma/schema.prisma";const s=fs.readFileSync(p,"utf8");const old="provider = \"prisma-client-js\"";if(s.split(old).length!==2)throw Error("Unexpected generator");fs.writeFileSync(p,s.replace(old,()=>old+"\n  previewFeatures = [\"relationJoins\"]"));'
+          npx prisma validate
+          npx prisma generate
+          npx prisma migrate deploy
+      - name: Compare both strategies on the same fixtures
+        run: node --require ./test-v2/test-environment.js --test scripts/benchmark-visit-relations.test.js

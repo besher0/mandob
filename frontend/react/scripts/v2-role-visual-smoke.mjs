@@ -338,7 +338,7 @@ try{
                await page.locator('.company-access-filters select').count()!==2||
                (staffHeaders!==6&&staffEmpty===0))
               throw Error('Company staff roles table, directory or filters missing');
-            const add=page.locator('.company-access-page .company-page-actions button').first();
+            const add=page.getByRole('button',{name:'+ إضافة موظف',exact:true});
             await add.click();
             const editor=page.locator('dialog[open]:has(.company-v2-user-create)');
             await editor.waitFor({state:'visible'});

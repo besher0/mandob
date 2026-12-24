@@ -61,7 +61,8 @@ function registerUserRoutes(route){
     const provinceId=req.body?.provinceId?validId(req.body.provinceId):null;
     if(req.body?.provinceId!==undefined&&role!=='TEAM_MANAGER')
       throw new HttpError(400,'المحافظة في هذا الطلب مخصصة لمدير الفريق');
-    if(!['REP','TEAM_MANAGER'].includes(role))throw new HttpError(400,'دور غير مسموح');
+    if(role==='PRODUCT_MANAGER'&&(teamId||req.body.teamIds!==undefined||req.body.areaIds?.length))throw new HttpError(400,'مدير المنتج لا يرتبط بفريق أو منطقة');
+    if(!['REP','TEAM_MANAGER','PRODUCT_MANAGER'].includes(role))throw new HttpError(400,'دور غير مسموح');
     const name=requireString(req.body?.name,'name');
     const username=requireString(req.body?.username,'username',150);
     const passwordHash=await hashPasswordAsync(req.body?.password);

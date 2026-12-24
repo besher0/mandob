@@ -48,6 +48,7 @@ app.use('/api',createAuthenticatedRateLimit());
 // Sales managers are never authorized on legacy medical/team/administrative API
 // routes. Their access is limited to the isolated sales namespace and session.
 app.use('/api',(req,res,next)=>{
+  if(req.user?.role==='PRODUCT_MANAGER'&&!['/me','/logout'].includes(req.path)&&!req.path.startsWith('/product-manager/')) return res.status(403).json({error:'ليس لديك صلاحية'});
   if(req.user?.role==='SALES_MANAGER'&&
     !['/me','/logout'].includes(req.path)&&!req.path.startsWith('/sales/'))
     return res.status(403).json({error:'حساب مدير المبيعات مخصص للمبيعات فقط'});

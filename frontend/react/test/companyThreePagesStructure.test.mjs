@@ -44,16 +44,18 @@ test('settings separate coverage, instructions and rep defaults without overwrit
   assert.doesNotMatch(settings,/workingDays:fd\.getAll/);
 });
 
-test('company settings embeds specialty, product and stock transfer tabs, not separate menu pages',()=>{
+test('company settings keeps product management and standalone stock uses existing company permissions',()=>{
   assert.match(settings,/\['specialties','الاختصاصات'\]/);
   assert.match(settings,/\['products','الأصناف'\]/);
-  assert.match(settings,/\['stock','توزيع العينات'\]/);
+  assert.doesNotMatch(settings,/\['stock','توزيع العينات'\]/);
   assert.match(settings,/tab==='specialties'&&<CompanySpecialtyCatalog/);
-  assert.match(settings,/tab==='products'&&<Products/);
-  assert.match(settings,/tab==='stock'&&<SampleStockPanel role="COMPANY_ADMIN"/);
+  assert.match(settings,/tab==='products'&&<Products[^>]*showStock=\{false\}/);
+  assert.match(settings,/tab==='stock'\)return <Navigate to=\{routePath\(user.role,'products'\)\}/);
   const companyRoute=app.slice(app.indexOf('function CompanyAdminRoute('),
     app.indexOf('function PageContent('));
-  assert.doesNotMatch(companyRoute,/case 'catalog'/);
+  assert.match(companyRoute,/case 'products':return <CompanySamplesPage/);
+  assert.match(app,/function CompanySamplesPage[^]*?<SampleStockPanel role="COMPANY_ADMIN"/);
+  assert.match(app,/\['products','الأصناف والعينات'\]/);
   assert.match(app,/تعديل الصنف/);
   assert.match(app,/stockQuantity/);
   assert.match(app,/مخزون عينات الفرق وتوزيعه على المندوبين/);

@@ -191,17 +191,22 @@
 }
 
 /* V2 manager medical catalog: specialty headings with independent collapse. */
-.manager-legacy-shell .manager-medical-specialty-heading th{
+.manager-legacy-shell .manager-medical-specialty-heading th,
+.company-manager-parity .manager-medical-specialty-heading th{
   padding:0;border-bottom:1px solid #dbe3f4;background:#edf1fa;
 }
-.manager-legacy-shell .manager-medical-specialty-heading button{
+.manager-legacy-shell .manager-medical-specialty-heading button,
+.company-manager-parity .manager-medical-specialty-heading button{
   width:100%;display:flex;align-items:center;gap:9px;text-align:start;
   padding:13px 15px;border:0;color:#16295e;background:transparent;
   cursor:pointer;font-size:13px;font-weight:800;
 }
-.manager-legacy-shell .manager-medical-specialty-heading button:hover{background:#edf1fa}
-.manager-legacy-shell .manager-medical-specialty-chevron{font-size:17px;min-width:14px}
-.manager-legacy-shell .manager-medical-specialty-count{
+.manager-legacy-shell .manager-medical-specialty-heading button:hover,
+.company-manager-parity .manager-medical-specialty-heading button:hover{background:#edf1fa}
+.manager-legacy-shell .manager-medical-specialty-chevron,
+.company-manager-parity .manager-medical-specialty-chevron{font-size:17px;min-width:14px}
+.manager-legacy-shell .manager-medical-specialty-count,
+.company-manager-parity .manager-medical-specialty-count{
   padding:3px 8px;border-radius:9px;background:#dbe3f4;color:#182d66;font-size:12px;
 }
 

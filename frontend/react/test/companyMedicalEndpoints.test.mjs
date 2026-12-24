@@ -47,3 +47,25 @@ test('company lists medical records without waiting for the unrelated area reque
   assert.match(page,/عرض كل \{currentLabel\}/);
   assert.doesNotMatch(page,/\(!areas\|\|!allRows\.length\)/);
 });
+
+
+test('company medical table matches team-manager columns and keeps company actions',()=>{
+  const manager=app.slice(app.indexOf('function LegacyManagerMedicalPage('),
+    app.indexOf('function LegacyManagerAreasPage('));
+  const headings=source=>source.match(/<th>التصنيف<\/th><th>المنطقة<\/th>[\s]*<th>آخر زيارة<\/th><th>الزيارات<\/th><th>نسبة التغطية<\/th><th><\/th>/);
+  assert.ok(headings(manager));
+  assert.ok(headings(view));
+  assert.match(view,/className="manager-medical-specialty-heading"/);
+  assert.match(view,/aria-expanded=\{!collapsedSpecialties.includes\(specialty\)\}/);
+  assert.match(view,/const shown=rows.slice\(currentPage\*pageSize,\(currentPage\+1\)\*pageSize\)/);
+  assert.match(view,/\[includeArchived,setIncludeArchived\]=useState\(false\)/);
+  assert.match(view,/aria-label="فلترة الفريق"/);
+  assert.match(view,/teamAreaIds.has\(area.id\)/);
+  assert.match(view,/status==='attention'.*coverage<50/);
+  assert.match(view,/\/manager\/medical-stats\?directory=true&kind=/);
+  assert.match(view,/onToggleStatus=\{toggleStatus\}/);
+  assert.match(view,/<DoctorExcelImport done=/);
+  assert.match(view,/downloadFile\('\/api\/reports\/medical.xlsx/);
+  // Listing a team's current areas must not restrict the company visit total.
+  assert.doesNotMatch(view,/medical-stats[^'\n]*teamId/);
+});

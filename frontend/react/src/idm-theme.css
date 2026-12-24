@@ -255,3 +255,26 @@ body{background:var(--idm-bg)}
   padding:7px 10px;line-height:1.4;font-size:12px;
 }
 .company-legacy-shell .company-data-page .data-table{overflow-x:auto}
+
+
+/* Company medical and sample-stock views share the team-manager presentation. */
+.company-manager-parity{
+  min-width:0;
+  --p:var(--idm-primary);--p2:var(--idm-primary-hover);--ps:var(--idm-primary-soft);
+  --line:var(--idm-border);--text:var(--idm-ink);--muted:var(--idm-muted);
+  --detail-line:var(--idm-border);--detail-muted:var(--idm-muted);
+  --panel:#fff;--shadow:0 14px 35px rgba(30,68,56,.08);
+}
+.company-legacy-shell .company-manager-parity .btn:not(.secondary):not(.outline){
+  background:var(--p);color:#fff;border:0;
+}
+.company-legacy-shell .company-manager-parity .btn.secondary{
+  background:var(--ps);color:var(--p);border:0;
+}
+.company-manager-parity .company-medical-archive-filter{
+  display:flex;align-items:center;gap:6px;min-height:42px;white-space:nowrap;
+}
+.company-manager-parity .company-medical-archive-filter input{width:auto;min-height:0}
+.company-manager-parity .manager-table-card table{min-width:780px}
+.company-manager-parity .manager-table-card{max-width:100%}
+.company-manager-parity .archived-label{margin-inline-start:5px}

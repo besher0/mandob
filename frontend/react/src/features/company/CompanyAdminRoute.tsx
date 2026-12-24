@@ -21,6 +21,7 @@ const CompanyCoveragePage=lazy(()=>import('./CompanyCoveragePage').then(module=>
 const CompanyDataPage=lazy(()=>import('./CompanyDataPage').then(module=>({default:module.CompanyDataPage})));
 const CompanyReportsPage=lazy(()=>import('./CompanyReportsPage').then(module=>({default:module.CompanyReportsPage})));
 const CompanyCyclePage=lazy(()=>import('./CompanyCyclePage').then(module=>({default:module.CompanyCyclePage})));
+const CompanySamplesPage=lazy(()=>import('./CompanySamplesPage').then(module=>({default:module.CompanySamplesPage})));
 const CompanySettingsPage=lazy(()=>import('./CompanySettingsPage').then(module=>({default:module.CompanySettingsPage})));
 const CompanyAccessPage=lazy(()=>import('./CompanyAccessPage').then(module=>({default:module.CompanyAccessPage})));
 
@@ -40,6 +41,7 @@ function CompanyAdminRoute({section,revision,refresh,user,navigateTo,governorate
         user={user} kind={section} governorate={governorate}/>;
     case 'reports':return <CompanyReportsPage refresh={revision} user={user}/>;
     case 'cycles':return <CompanyCyclePage refresh={revision} done={refresh}/>;
+    case 'products':return <CompanySamplesPage refresh={revision} done={refresh}/>;
     case 'settings':return <CompanySettingsPage refresh={revision} done={refresh} user={user}/>;
     case 'access':return <CompanyAccessPage refresh={revision} done={refresh} navigateTo={navigateTo}/>;
     default:return <Empty/>;

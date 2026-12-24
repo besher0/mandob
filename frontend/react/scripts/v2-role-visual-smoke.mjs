@@ -174,6 +174,48 @@ try{
         const url=origin+'/'+prefixes[role]+'/'+section;
         const current={role,section,viewport:viewportName,url,pageErrors:[]};
         try{
+          if(role==='COMPANY_ADMIN'&&['doctors','pharmacies','hospitals'].includes(section)){
+            // Company directory fixture: two teams, three entities (including
+            // an archived row); coverage remains company-wide after filtering.
+            const areaA={id:'medical-a',name:'منطقة المدينة',city:'دمشق'};
+            const areaB={id:'medical-b',name:'منطقة الريف',city:'حلب'};
+            const medicalRows=[
+              {id:'medical-one',name:'جهة أولى',specialty:'قلبية',grade:'A',kind:'مستقلة',category:'خاص',
+                target:4,area:areaA,areaId:areaA.id,active:true},
+              {id:'medical-two',name:'جهة ثانية',specialty:'داخلية',grade:'B',kind:'مستقلة',category:'خاص',
+                target:2,area:areaB,areaId:areaB.id,active:true},
+              {id:'medical-archived',name:'جهة مؤرشفة',specialty:'قلبية',grade:'A',kind:'مستقلة',category:'خاص',
+                target:4,area:areaA,areaId:areaA.id,active:false}
+            ];
+            await page.route(/\/api\/(?:areas|teams|specialties|provinces|doctors|pharmacies|hospitals|manager\/medical-stats)(?:\?|$)/,
+              route=>{
+                const url=new URL(route.request().url()),query=url.searchParams;
+                const visible=medicalRows.filter(row=>row.active||query.get('includeArchived')==='true'||
+                  query.get('entityId')===row.id);
+                let body;
+                if(url.pathname==='/api/areas')body=query.get('teamId')==='medical-team-a'?[areaA]:
+                  query.get('teamId')==='medical-team-b'?[areaB]:[areaA,areaB];
+                else if(url.pathname==='/api/teams')body=[
+                  {id:'medical-team-a',name:'فريق دمشق'},{id:'medical-team-b',name:'فريق حلب'}];
+                else if(url.pathname==='/api/provinces')body=[{name:'دمشق'},{name:'حلب'}];
+                else if(url.pathname==='/api/specialties')body=['قلبية','داخلية'];
+                else if(url.pathname==='/api/manager/medical-stats')body=visible
+                  .filter(row=>!query.has('entityId')||row.id===query.get('entityId'))
+                  .map(row=>({id:row.id,lastVisit:row.id==='medical-one'?'2026-11-20':null,
+                    total:row.id==='medical-one'?3:0,cycleCount:row.id==='medical-one'?3:0,
+                    coverage:row.id==='medical-one'?75:0}));
+                else body=visible;
+                return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(body)});
+              });
+          }
+          if(role==='COMPANY_ADMIN'&&section==='products'){
+            await page.route('**/api/sample-stock',route=>route.fulfill({
+              status:200,contentType:'application/json',body:JSON.stringify({
+                companyId:user(role).companyId,products:[{id:'sample-medical',name:'صنف عينات',active:true}],
+                teams:[{id:'medical-team-a',name:'فريق دمشق',managerAssignments:[]}],
+                reps:[],balances:[{productId:'sample-medical',holderType:'COMPANY',holderId:user(role).companyId,quantity:50}]
+              })}));
+          }
           // Realistic scoped team fixture: table and edit modal, no API writes.
           if(role==='TEAM_MANAGER'&&section==='teams'){
             await page.route('**/api/manager/assigned-teams',route=>route.fulfill({
@@ -250,6 +292,14 @@ try{
           }
           await page.goto(url,{waitUntil:'domcontentloaded',timeout:20000});
           await page.waitForTimeout(role==='REP'?450:220);
+          if(role==='COMPANY_ADMIN'&&['doctors','pharmacies','hospitals'].includes(section)){
+            const first=page.locator('.company-manager-parity tbody tr').filter({hasText:'جهة أولى'});
+            await first.waitFor();
+            await first.locator('.coverage-cell').getByText('75%',{exact:true}).waitFor();
+          }
+          if(role==='COMPANY_ADMIN'&&section==='products')
+            await page.locator('.company-manager-parity').getByLabel('العملية').waitFor();
+
           const shell=role==='REP'?'.rep-layout':role==='TEAM_MANAGER'?
             '.manager-legacy-shell':role==='COMPANY_ADMIN'?
             '.company-legacy-shell':'.admin-v2-shell';
@@ -599,20 +649,77 @@ try{
               throw Error('Company general settings are missing');
             detailInteractions.push({role,section,viewport:viewportName,action:'general settings fields'});
           }
-          if(role==='COMPANY_ADMIN'&&section==='doctors'){
-            const input=page.locator('.data-toolbar .data-search input');
+          if(role==='COMPANY_ADMIN'&&['doctors','pharmacies','hospitals'].includes(section)){
+            const directory=page.locator('.company-manager-parity');
+            const input=directory.locator('.manager-toolbar .search');
+            const first=directory.locator('tbody tr').filter({hasText:'جهة أولى'});
+            await first.waitFor();
+            if(!(await first.innerText()).includes('75%'))
+              throw Error('Company all-team coverage is missing');
+            const headings=await directory.locator('thead th').allTextContents();
+            if(headings.length!==8||headings[6]!=='نسبة التغطية')
+              throw Error('Manager medical columns are missing');
+            await directory.getByLabel('فلترة الفريق').selectOption('medical-team-a');
+            await directory.locator('tbody tr').filter({hasText:'جهة ثانية'}).waitFor({state:'hidden'});
+            if(!(await first.innerText()).includes('75%'))
+              throw Error('Selecting a team changed company-wide coverage');
+            await directory.locator('.company-data-reset').click();
+            await directory.getByLabel('حالة المتابعة').selectOption('attention');
+            await first.waitFor({state:'hidden'});
+            await directory.locator('tbody tr').filter({hasText:'جهة ثانية'}).waitFor();
+            await directory.locator('.company-data-reset').click();
+            const archived=directory.locator('tbody tr').filter({hasText:'جهة مؤرشفة'});
+            if(await archived.count())throw Error('Archived row is visible by default');
+            await directory.getByLabel('عرض المؤرشفين').check();
+            await archived.waitFor();
+            await directory.getByLabel('عرض المؤرشفين').uncheck();
+            await archived.waitFor({state:'hidden'});
+            if(section==='doctors'){
+              const group=directory.locator('.manager-medical-specialty-heading button').filter({hasText:'قلبية'});
+              await group.click();await first.waitFor({state:'hidden'});
+              await group.click();await first.waitFor();
+              await directory.locator('.manager-specialty-chooser summary').click();
+              const option=directory.locator('.manager-specialty-choice').filter({hasText:'قلبية'}).getByRole('checkbox');
+              await option.uncheck();await first.waitFor({state:'hidden'});
+              await option.check();await first.waitFor();
+              await directory.locator('.manager-specialty-chooser summary').click();
+            }
             await input.fill('اختبار');
-            if(!await page.locator('.company-data-reset').isVisible())
+            if(!await directory.locator('.company-data-reset').isVisible())
               throw Error('Company data reset is missing');
-            await page.locator('.company-data-reset').click();
-            if(await input.inputValue()!=='')
-              throw Error('Company data reset did not clear search');
-            await page.locator('.company-data-head-actions .primary-button').click();
-            await page.getByRole('dialog',{name:'إضافة طبيب'}).waitFor();
+            await directory.locator('.company-data-reset').click();
+            if(await input.inputValue()!=='')throw Error('Company data reset did not clear search');
+            const singular=section==='doctors'?'طبيب':section==='pharmacies'?'صيدلية':'مشفى';
+            await directory.getByRole('button',{name:'+ إضافة '+singular}).click();
+            const add=page.getByRole('dialog',{name:'إضافة '+singular});
+            await add.waitFor();await page.keyboard.press('Escape');
+            await add.waitFor({state:'hidden'});
+            await first.getByRole('button',{name:'التفاصيل'}).click();
+            const details=page.getByRole('dialog',{name:'جهة أولى'});
+            await details.waitFor();await details.getByRole('button',{name:'تعديل البيانات'}).click();
+            const edit=page.getByRole('dialog',{name:'تعديل بيانات جهة أولى'});
+            await edit.waitFor();
+            if(!await edit.getByRole('button',{name:/أرشفة/}).count())
+              throw Error('Company archive permission disappeared from edit dialog');
             await page.keyboard.press('Escape');
-            if(await page.getByRole('dialog',{name:'إضافة طبيب'}).count())
-              throw Error('Company create modal did not close with Escape');
-            detailInteractions.push({role,section,viewport:viewportName,action:'data filter/reset/modal Escape'});
+            detailInteractions.push({role,section,viewport:viewportName,
+              action:'company medical columns, all-team stats, filters, archive visibility and dialogs'});
+          }
+          if(role==='COMPANY_ADMIN'&&section==='products'){
+            const panel=page.locator('.company-manager-parity');
+            const operation=panel.getByLabel('العملية');
+            await operation.waitFor();
+            const choices=await operation.locator('option').evaluateAll(options=>options.map(option=>option.value));
+            if(choices.join(',')!=='receive,to-team')
+              throw Error('Company sample distribution chain changed');
+            await operation.selectOption('to-team');
+            await panel.getByLabel('الفريق المستلم (مدير الفريق)').waitFor();
+            if(await panel.getByLabel('المندوب المستلم').count())
+              throw Error('Company must not distribute directly to representatives');
+            await page.goto(origin+'/company/settings?tab=stock',{waitUntil:'domcontentloaded'});
+            await page.waitForURL('**/company/products');
+            detailInteractions.push({role,section,viewport:viewportName,
+              action:'standalone company samples and preserved distribution permissions'});
           }
           if(role==='SUPER_ADMIN'&&section==='companies'){
             const steps=await page.locator('.admin-v2-form-step').count();
@@ -620,6 +727,9 @@ try{
             detailInteractions.push({role,section,viewport:viewportName,action:'company creation form'});
           }
         }catch(e){current.error=String(e?.message||e);}
+        if(role==='COMPANY_ADMIN'&&['doctors','pharmacies','hospitals'].includes(section))
+          await page.unroute(/\/api\/(?:areas|teams|specialties|provinces|doctors|pharmacies|hospitals|manager\/medical-stats)(?:\?|$)/);
+        if(role==='COMPANY_ADMIN'&&section==='products')await page.unroute('**/api/sample-stock');
         if(role==='TEAM_MANAGER'&&section==='teams')
           await page.unroute('**/api/manager/assigned-teams');
         if(role==='COMPANY_ADMIN'&&section==='coverage'){

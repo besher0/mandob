@@ -43,14 +43,14 @@ function PageLayout({user,revision,onLogout,onRefresh}:Any){
     user.role==='TEAM_MANAGER'?menu.filter(([key]:[string,string])=>key!=='area-coverage'):
     user.role==='COMPANY_ADMIN'?menu.filter(([key]:[string,string])=>
       ['dashboard','governorates','teams','doctors','pharmacies','hospitals',
-        'coverage','sales','cycles','settings','access'].includes(key)):menu;
+        'coverage','sales','cycles','settings','access','products'].includes(key)):menu;
   const managerIcons:Record<string,string>={
     dashboard:'⌂',users:'♙',teams:'▦',areas:'▤',doctors:'♙',pharmacies:'✚',hospitals:'▤',
     visits:'⊙',leaves:'☼',reports:'▥',frequency:'◴',products:'▣',settings:'⚙','area-coverage':'◎'
   };
   const companyIcons:Record<string,string>={
     dashboard:'⌂',governorates:'▦',teams:'♙',doctors:'♙',pharmacies:'✚',
-    hospitals:'▤',coverage:'◔',sales:'▣',cycles:'◴',settings:'⚙',access:'♙'
+    hospitals:'▤',coverage:'◔',sales:'▣',cycles:'◴',settings:'⚙',access:'♙',products:'▣'
   };
   if(user.role==='SALES_MANAGER')return <div className="sales-manager-shell" dir="rtl">
     <aside className="sales-manager-sidebar">
@@ -100,6 +100,7 @@ function PageLayout({user,revision,onLogout,onRefresh}:Any){
             section==='reports'?'تقارير الأداء والزيارات والتغطية':
             section==='cycles'?'دورة العمل والتكرارات وأيام العمل':
             section==='access'?'الأدوار وحسابات الموظفين':
+            section==='products'?'مخزون العينات وتوزيعها على مدراء الفرق':
             'إعدادات العمل الخاصة بالشركة'}</p></div>
           <div className="topbar-actions">
             <button className="responsive-logout" type="button" onClick={onLogout} aria-label="تسجيل الخروج">تسجيل الخروج</button>

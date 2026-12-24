@@ -713,6 +713,55 @@ test('v2 API route inventory and role/tenant authorization matrix',{
     assert.equal((await call(companyMedicalStats+foreignDoctor.id,'GET',null,cookies.A)).status,404);
     assert.equal((await call(companyMedicalStats+doctor.id,'GET',null,loginB.cookie)).status,404);
     assert.equal((await call(companyMedicalStats+doctor.id,'GET',null,cookies.R)).status,403);
+
+    // Company directory pages are explicit, bounded and tenant-isolated. The
+    // selected team's current area membership must not narrow company stats.
+    const directory='/api/manager/medical-stats?directory=true&kind=';
+    for(const [kind,archived] of [['doctors',archivedDoctor],['pharmacies',archivedPharmacy],
+      ['hospitals',archivedHospital]]){
+      const active=await call(directory+kind+'&limit=500','GET',null,cookies.A);
+      assert.equal(active.status,200,JSON.stringify(active.data));
+      const listed=await call('/api/'+kind,'GET',null,cookies.A);
+      assert.deepEqual(active.data.map(row=>row.id),listed.data.map(row=>row.id));
+      assert.ok(!active.data.some(row=>row.id===archived.id));
+      const archivedPage=await call(directory+kind+'&includeArchived=true','GET',null,cookies.A);
+      assert.equal(archivedPage.status,200);
+      assert.ok(archivedPage.data.some(row=>row.id===archived.id&&row.coverage===0));
+      const first=await call(directory+kind+'&limit=1&offset=0','GET',null,cookies.A);
+      const second=await call(directory+kind+'&limit=1&offset=1','GET',null,cookies.A);
+      assert.deepEqual(first.data,active.data.slice(0,1));
+      assert.deepEqual(second.data,active.data.slice(1,2));
+    }
+    const emptyForeign=await call(directory+'doctors','GET',null,loginB.cookie);
+    assert.deepEqual(emptyForeign.data.map(row=>row.id),[foreignDoctor.id]);
+    assert.equal((await call(directory+'doctors&limit=501','GET',null,cookies.A)).status,400);
+    assert.equal((await call(directory+'doctors&includeArchived=maybe','GET',null,cookies.A)).status,400);
+    assert.equal((await call(directory+'doctors','GET',null,cookies.M)).status,403);
+    assert.equal((await call(directory+'doctors','GET',null,cookies.R)).status,403);
+    const teamAreas=await call('/api/areas?teamId='+teamA.id,'GET',null,cookies.A);
+    assert.equal(teamAreas.status,200);
+    assert.ok(teamAreas.data.some(area=>area.id===a1.id));
+    assert.ok(!teamAreas.data.some(area=>area.id===a2.id||area.id===a3.id||area.id===b1.id));
+    assert.deepEqual((await call('/api/areas?teamId='+foreignTeam.id,'GET',null,cookies.A)).data,[]);
+    assert.equal((await call('/api/areas?teamId='+teamA.id,'GET',null,cookies.M)).status,403);
+    assert.equal((await call('/api/areas?teamId='+teamA.id,'GET',null,cookies.R)).status,403);
+    const {cycleBounds}=require('../src/doctor-goal-service');
+    const {start:visitDate}=cycleBounds(await prisma.companySettings.findUnique({where:{companyId:ca.id}}));
+    for(const visitor of [rep,otherRep])await prisma.visit.create({data:{
+      clientVisitId:randomUUID(),companyId:ca.id,repId:visitor.id,
+      teamIdAtVisit:visitor.teamId,type:'DOCTOR',visitDate,
+      latitude:36,longitude:37,locationAccuracy:10,locationCapturedAt:new Date(),
+      targets:{create:{doctorId:newManagedDoctor.data.id,areaIdAtVisit:a1.id}}
+    }});
+    const companyCombined=await call(directory+'doctors&limit=500','GET',null,cookies.A);
+    const combined=companyCombined.data.find(row=>row.id===newManagedDoctor.data.id);
+    assert.equal(combined.total,2);
+    assert.equal(combined.cycleCount,2);
+    assert.equal(combined.coverage,100);
+    const oneEntity=await call(companyMedicalStats+newManagedDoctor.data.id,'GET',null,cookies.A);
+    assert.deepEqual(oneEntity.data,[combined]);
+    const oneTeam=await call('/api/manager/medical-stats?kind=doctors','GET',null,cookies.M);
+    assert.equal(oneTeam.data.find(row=>row.id===newManagedDoctor.data.id).cycleCount,1);
     assert.equal((await call('/api/manager/areas/'+managedAreaId+'/performance',
       'GET',null,loginB.cookie)).status,403);
 

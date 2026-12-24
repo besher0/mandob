@@ -1,5 +1,5 @@
 'use strict';
-const {prisma,HttpError,companyId,requireString}=require('../auth');
+const {prisma,HttpError,companyId,requireString,requireRole}=require('../auth');
 const {validId,requireCompany}=require('../route-helpers');
 const {teamRepCriteria}=require('../medical-scope');
 const {checkedPatch,checkedInput}=require('../request-validation');
@@ -28,6 +28,12 @@ function registerAreaRoutes(route){
     const c=requireCompany(req);
     const where=req.user.role==='REP'?{companyId:c,repAreas:{some:{repId:req.user.id}}}:
       req.user.role==='TEAM_MANAGER'?{companyId:c,repAreas:{some:{rep:teamRepCriteria(req.user)}}}:{companyId:c};
+    // Company directory team filter is based on current representative area
+    // assignments, never on a team's historical visits or another tenant.
+    if(req.query?.teamId!==undefined){
+      requireRole(req.user,ADMIN);
+      where.repAreas={some:{rep:{companyId:c,role:'REP',teamId:validId(req.query.teamId)}}};
+    }
     const areas=await prisma.area.findMany({where,include:{province:{select:{id:true,name:true}},group:{select:{id:true,name:true,sortOrder:true}}},
       orderBy:[{name:'asc'},{id:'asc'}],...optionalPage(req.query)});
     res.json(areas);

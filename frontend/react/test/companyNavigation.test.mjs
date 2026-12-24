@@ -12,7 +12,7 @@ test('company menu contains V2 navigation once, with no repeated medical tabs',(
   for(const key of ['doctors','pharmacies','hospitals'])
     assert.equal(keys.filter(item=>item===key).length,1,key+' duplicated');
   const expected=['dashboard','governorates','teams','doctors','pharmacies',
-    'hospitals','coverage','sales','cycles','settings','access'];
+    'hospitals','coverage','sales','cycles','settings','access','products'];
   assert.deepEqual(keys.slice(0,expected.length),expected);
   assert.doesNotMatch(companyMenu,/\['reports','التقارير'\]/);
   assert.match(companyMenu,/\['sales','المبيعات'\]/);

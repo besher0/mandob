@@ -1,12 +1,13 @@
 import React,{useState} from 'react';
-import {useSearchParams} from 'react-router-dom';
+import {Navigate,useSearchParams} from 'react-router-dom';
 import {Section,Notice,Empty,TextInput,Form} from '../../components/FormPrimitives';
 import type {Any} from '../../lib/legacyTypes';
 import {post,patch} from '../../lib/appData';
 import {val} from '../../lib/formValues';
 import {useData} from '../../lib/dataHooks';
 import {CompanyLegacyHead} from './CompanyUi';
-import {SampleStockPanel,Products} from '../products/Products';
+import {routePath} from '../../routing.mjs';
+import {Products} from '../products/Products';
 
 function CompanySpecialtyCatalog({refresh,done}:Any){
   const {data,error}=useData('/specialties/catalog',refresh);
@@ -72,7 +73,7 @@ function CompanySettingsPage({refresh,done,user}:Any){
     requested:'general';
   const tabs:[string,string][]= [
     ['general','إعدادات الشركة'],['specialties','الاختصاصات'],
-    ['products','الأصناف'],['stock','توزيع العينات']
+    ['products','الأصناف']
   ];
   const {data,error}=useData('/settings',refresh);
   const [busy,setBusy]=useState(false),[saveError,setSaveError]=useState(''),[saved,setSaved]=useState(false);
@@ -90,8 +91,9 @@ function CompanySettingsPage({refresh,done,user}:Any){
     }catch(e:Any){setSaveError(e.message||'تعذر حفظ الإعدادات');}
     finally{setBusy(false);}
   }
+  if(tab==='stock')return <Navigate to={routePath(user.role,'products')} replace/>;
   return <div className="company-settings-page company-settings-legacy">
-    <CompanyLegacyHead title="الإعدادات" subtitle="الإعدادات والاختصاصات والأصناف ومخزون العينات"
+    <CompanyLegacyHead title="الإعدادات" subtitle="الإعدادات والاختصاصات والأصناف"
       actions={tab==='general'?<a className="primary-button company-cycle-edit-link"
         href="#company-settings-editor"
         onClick={()=>document.getElementById('company-settings-editor')?.setAttribute('open','')}>
@@ -107,7 +109,6 @@ function CompanySettingsPage({refresh,done,user}:Any){
     </nav>
     {tab==='specialties'&&<CompanySpecialtyCatalog refresh={refresh} done={done}/>}
     {tab==='products'&&<Products refresh={refresh} done={done} showStock={false}/>}
-    {tab==='stock'&&<SampleStockPanel role="COMPANY_ADMIN" refresh={refresh} done={done}/>}
     {tab==='general'&&data&&<section className="company-cycle-overview company-settings-v2-overview"
       aria-labelledby="company-settings-overview-title">
       <div className="section-heading"><div>

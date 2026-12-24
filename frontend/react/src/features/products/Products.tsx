@@ -84,7 +84,7 @@ function SampleStockPanel({refresh,done,role}:Any){
       لا يمكن تسليم كمية أكبر من الرصيد المتاح، وكل حركة تحفظ بسجل مستقل.</p>}
     {error&&<Notice kind="error">{error}</Notice>}
     {!data&&!error?<Empty text="جارٍ تحميل رصيد العينات..."/>:data&&<>
-      {!companyAdmin&&renderDistribution()}
+      {renderDistribution()}
       <div className="table-wrap"><table><thead><tr>
         <th>الصنف</th>
         <th>{companyAdmin?'مستودع الشركة':'رصيد الفرق'}</th>
@@ -116,7 +116,6 @@ function SampleStockPanel({refresh,done,role}:Any){
               </tr>)}</tbody>
           </table>:<Empty text="لم تُوزع عينات لهذه الجهات حتى الآن"/>}
       </div>
-      {companyAdmin&&renderDistribution()}
     </>}
   </Section>;
 }

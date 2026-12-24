@@ -241,51 +241,51 @@
 .rep-layout-v2-disabled .rep-legacy-visit-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
 
 /* Team-manager: detailed page headings, filters, teams, tables and reports. */
-.manager-legacy-shell .manager-legacy-page{display:grid;gap:16px;min-width:0}
-.manager-legacy-shell .manager-page-head{
+:is(.manager-legacy-shell,.company-manager-parity) .manager-legacy-page{display:grid;gap:16px;min-width:0}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-page-head{
   display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;
   gap:13px;margin-bottom:2px;
 }
-.manager-legacy-shell .manager-page-head h2{font-size:21px;color:#101d42;margin:0}
-.manager-legacy-shell .manager-page-head p{color:var(--detail-muted);font-size:12px;line-height:1.6}
-.manager-legacy-shell .manager-toolbar{
+:is(.manager-legacy-shell,.company-manager-parity) .manager-page-head h2{font-size:21px;color:#101d42;margin:0}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-page-head p{color:var(--detail-muted);font-size:12px;line-height:1.6}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-toolbar{
   display:flex;gap:10px;align-items:end;flex-wrap:wrap;
   border:1px solid var(--detail-line);background:#fff;
   border-radius:14px;padding:13px;box-shadow:0 4px 13px #14255307;
   min-width:0;
 }
-.manager-legacy-shell .manager-toolbar :is(.search,.select,select,input[type="date"]){
+:is(.manager-legacy-shell,.company-manager-parity) .manager-toolbar :is(.search,.select,select,input[type="date"]){
   min-height:42px;border-radius:10px;border:1px solid #ccd0dc;
   background:#fff;color:#2b3244;min-width:0;
 }
-.manager-legacy-shell .manager-toolbar .search{flex:1 1 240px;max-width:100%}
-.manager-legacy-shell .manager-toolbar .select{flex:0 1 200px}
-.manager-legacy-shell :is(.manager-team-card,.manager-area-card,.manager-table-card,.manager-rep-detail-hero){
+:is(.manager-legacy-shell,.company-manager-parity) .manager-toolbar .search{flex:1 1 240px;max-width:100%}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-toolbar .select{flex:0 1 200px}
+:is(.manager-legacy-shell,.company-manager-parity) :is(.manager-team-card,.manager-area-card,.manager-table-card,.manager-rep-detail-hero){
   min-width:0;background:#fff;border:1px solid var(--detail-line);
   border-radius:16px;box-shadow:var(--detail-shadow);
 }
 .manager-legacy-shell :is(.manager-team-card,.manager-area-card):hover{
   border-color:#a9b3cd;
 }
-.manager-legacy-shell :is(.manager-card-actions,.manager-rep-actions){
+:is(.manager-legacy-shell,.company-manager-parity) :is(.manager-card-actions,.manager-rep-actions){
   display:flex;align-items:center;flex-wrap:wrap;gap:7px;
 }
-.manager-legacy-shell .manager-card-actions .btn{min-height:37px;border-radius:9px}
-.manager-legacy-shell .manager-table-card{overflow-x:auto}
-.manager-legacy-shell .manager-table-card table{border-collapse:collapse;width:100%}
-.manager-legacy-shell .manager-table-card th{
+:is(.manager-legacy-shell,.company-manager-parity) .manager-card-actions .btn{min-height:37px;border-radius:9px}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-table-card{overflow-x:auto}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-table-card table{border-collapse:collapse;width:100%}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-table-card th{
   background:#edf1fa;color:#3f485f;font-size:12px;
   border-bottom:1px solid #dbe3f4;text-align:right;
 }
-.manager-legacy-shell .manager-table-card td{
+:is(.manager-legacy-shell,.company-manager-parity) .manager-table-card td{
   border-bottom:1px solid #edf1fa;color:#323848;font-size:12px;
 }
-.manager-legacy-shell .manager-table-card tbody tr:hover td{background:#fafdfa}
-.manager-legacy-shell .manager-pagination{
+:is(.manager-legacy-shell,.company-manager-parity) .manager-table-card tbody tr:hover td{background:#fafdfa}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-pagination{
   display:flex;justify-content:center;align-items:center;
   gap:9px;flex-wrap:wrap;color:#626d8c;font-size:12px;
 }
-.manager-legacy-shell .manager-pagination button{min-height:37px}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-pagination button{min-height:37px}
 .manager-legacy-shell .manager-rep-period-tabs{
   display:flex;flex-wrap:wrap;gap:7px;padding:5px;
   border-radius:12px;background:#edf1fa;
@@ -476,7 +476,7 @@
 @media(max-width:950px){
   .rep-layout-v2-disabled .rep-medical-list{grid-template-columns:minmax(0,1fr)}
   .rep-layout-v2-disabled .rep-filter-sheet{width:min(560px,100%);max-height:88dvh}
-  .manager-legacy-shell .manager-toolbar>*,
+  :is(.manager-legacy-shell,.company-manager-parity) .manager-toolbar>*,
   .company-legacy-shell .data-toolbar>*{max-width:100%}
   .manager-legacy-shell .manager-inline-modal .modal,
   .company-legacy-shell .company-modal-card{
@@ -484,7 +484,7 @@
   }
   .manager-legacy-shell .modal-backdrop.manager-inline-modal,
   .company-legacy-shell .company-modal-backdrop{padding:10px}
-  .manager-legacy-shell .manager-table-card{overflow-x:auto}
+  :is(.manager-legacy-shell,.company-manager-parity) .manager-table-card{overflow-x:auto}
   .company-legacy-shell .data-table{overflow-x:auto}
 }
 @media(max-width:520px){
@@ -496,8 +496,8 @@
   .rep-layout-v2-disabled .rep-filter-sheet-head{top:-20px}
   .rep-layout-v2-disabled .tour-actions .btn{flex:1 1 auto;min-width:110px}
   .rep-layout-v2-disabled .rep-legacy-tabs button{min-width:0;padding:9px 3px;font-size:11px}
-  .manager-legacy-shell .manager-toolbar .search{flex:1 1 100%;width:100%}
-  .manager-legacy-shell .manager-toolbar .select{flex:1 1 45%}
+  :is(.manager-legacy-shell,.company-manager-parity) .manager-toolbar .search{flex:1 1 100%;width:100%}
+  :is(.manager-legacy-shell,.company-manager-parity) .manager-toolbar .select{flex:1 1 45%}
   .manager-legacy-shell .manager-inline-modal .modal-head,
   .company-legacy-shell .company-modal-head{padding:14px}
   .company-legacy-shell .company-modal-body{padding:13px}

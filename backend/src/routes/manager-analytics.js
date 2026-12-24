@@ -1,5 +1,5 @@
 'use strict';
-const {prisma,HttpError,requireRole,companyId,scope,asDate}=require('../auth');
+const {prisma,HttpError,requireRole,companyId,scope,asDate,safeInt}=require('../auth');
 const {listVisit,include:visitInclude}=require('../visit-service');
 const {managerActivityWindow}=require('../manager-activity-window');
 const {periodWindow}=require('../analytics-service');
@@ -139,7 +139,18 @@ function registerManagerAnalyticsRoutes(route){
     requireRole(req.user,MANAGEMENT);
     const isCompanyAdmin=req.user.role==='COMPANY_ADMIN';
     const entityId=req.query?.entityId===undefined?null:validId(req.query.entityId);
-    if(isCompanyAdmin&&!entityId)throw new HttpError(403,'يجب تحديد جهة طبية واحدة لعرض إحصاءاتها');
+    // The company directory explicitly opts into bounded pages. The existing
+    // unbounded company request stays forbidden and team statistics stay scoped.
+    const directory=req.query?.directory==='true';
+    if(req.query?.directory!==undefined&&req.query.directory!=='true')
+      throw new HttpError(400,'وضع عرض الإحصاءات غير صالح');
+    if(directory&&!isCompanyAdmin)throw new HttpError(403,'عرض إحصاءات الشركة لمدير الشركة فقط');
+    if(directory&&entityId)throw new HttpError(400,'اختر جهة واحدة أو صفحة الإحصاءات');
+    if(isCompanyAdmin&&!entityId&&!directory)
+      throw new HttpError(403,'يجب تحديد جهة طبية واحدة لعرض إحصاءاتها');
+    if(req.query?.includeArchived!==undefined&&
+      (!directory||!['true','false'].includes(req.query.includeArchived)))
+      throw new HttpError(400,'قيمة includeArchived غير صحيحة');
     const kind=req.query?.kind;
     const fields={doctors:{model:'doctor',column:'doctorId'},
       pharmacies:{model:'pharmacy',column:'pharmacyId'},
@@ -148,9 +159,15 @@ function registerManagerAnalyticsRoutes(route){
       throw new HttpError(400,'نوع الجهة غير صالح');
     const c=companyId(req.user),info=fields[kind];
     const where={...(kind==='doctors'?doctorFilter(req.user):entityFilter(req.user)),
-      ...(isCompanyAdmin?{}:{active:true}),...(entityId?{id:entityId}:{})};
+      ...((isCompanyAdmin&&!directory)||(directory&&req.query.includeArchived==='true')?{}:{active:true}),
+      ...(entityId?{id:entityId}:{})};
+    const paging=directory?{
+      take:safeInt(req.query.limit??100,'limit',1,500),
+      skip:safeInt(req.query.offset??0,'offset',0,100000),
+      orderBy:[{name:'asc'},{id:'asc'}]
+    }:{take:2001};
     const entities=await prisma[info.model].findMany({where,
-      select:{id:true,...(isCompanyAdmin?(kind==='doctors'?{grade:true}:{target:true}):{})},take:2001});
+      select:{id:true,...(isCompanyAdmin?(kind==='doctors'?{grade:true}:{target:true}):{})},...paging});
     if(entityId&&!entities.length)throw new HttpError(404,'الجهة غير موجودة');
     if(entities.length>2000)throw new HttpError(413,'عدد الجهات كبير جداً');
     if(!entities.length)return res.json([]);
@@ -162,22 +179,25 @@ function registerManagerAnalyticsRoutes(route){
       SELECT ${column} AS "entityId",
         MAX(v."visitDate") AS "lastDate",
         COUNT(*)::integer AS "total",
-        COUNT(*) FILTER (WHERE v."visitDate">=${start}
-          AND v."visitDate"<=${end})::integer AS "cycleCount"
+        COUNT(*) FILTER (WHERE v."visitDate">=${formatDate(start)}::date
+          AND v."visitDate"<=${formatDate(end)}::date)::integer AS "cycleCount"
       FROM "VisitTarget" t
       INNER JOIN "Visit" v ON v."id"=t."visitId"
       WHERE ${column} IN (${Prisma.join(ids)})
         AND v."companyId"=${c} ${isCompanyAdmin?Prisma.empty:Prisma.sql`AND v."teamIdAtVisit"=${req.user.teamId}`}
       GROUP BY ${column}`);
     if(isCompanyAdmin){
-      const entity=entities[0],row=stats.find(item=>item.entityId===entity.id);
-      // Company detail uses all company visits against the entity's base cycle target.
-      // It is not the unique-team coverage aggregate or a customized team goal.
-      const target=kind==='doctors'?(entity.grade==='A'?settings?.frequencyA??4:
-        entity.grade==='B'?settings?.frequencyB??2:settings?.frequencyC??1):entity.target;
-      const cycleCount=row?.cycleCount??0;
-      return res.json([{id:entity.id,lastVisit:row?.lastDate?formatDate(row.lastDate):null,
-        total:row?.total??0,cycleCount,coverage:target?Math.min(100,Math.round(cycleCount/target*100)):0}]);
+      const byId=new Map(stats.map(row=>[row.entityId,row]));
+      // Company coverage uses all company visits against the base cycle target,
+      // not a selected team's goal. Include unvisited records with zero counts.
+      return res.json(entities.map(entity=>{
+        const row=byId.get(entity.id);
+        const target=kind==='doctors'?(entity.grade==='A'?settings?.frequencyA??4:
+          entity.grade==='B'?settings?.frequencyB??2:settings?.frequencyC??1):entity.target;
+        const cycleCount=row?.cycleCount??0;
+        return {id:entity.id,lastVisit:row?.lastDate?formatDate(row.lastDate):null,
+          total:row?.total??0,cycleCount,coverage:target?Math.min(100,Math.round(cycleCount/target*100)):0};
+      }));
     }
     res.json(stats.map(row=>({
       id:row.entityId,lastVisit:formatDate(row.lastDate),

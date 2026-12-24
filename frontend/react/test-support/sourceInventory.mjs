@@ -53,6 +53,7 @@ const modules=[
   "features/company/CompanyCyclePage.tsx",
   "features/company/CompanySettingsPage.tsx",
   "features/company/CompanyAccessPage.tsx",
+  "features/company/CompanySamplesPage.tsx",
   "features/company/CompanyAdminRoute.tsx",
   "app/PageContent.tsx",
   "app/PageLayout.tsx",

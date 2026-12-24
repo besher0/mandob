@@ -90,15 +90,20 @@ async function reviewLeave(user,id,status){
     return await prisma.$transaction(async(tx)=>{
       const leave=await tx.leaveRequest.findFirst({where:{id,companyId:companyId(user)},include:{rep:true}});
       if(!leave||!canReviewLeave(user,leave.rep))throw new HttpError(404,'الطلب غير موجود');
-      if(leave.status!=='PENDING')throw new HttpError(409,'تمت مراجعة الطلب سابقاً');
+      if(leave.status!=='PENDING'&&user.role!=='COMPANY_ADMIN')throw new HttpError(409,'تمت مراجعة الطلب سابقاً');
+      if(leave.status===status)return {id,status};
+      if(status==='APPROVED'){
+        const conflict=await tx.leaveRequest.findFirst({where:activeOverlap(leave.repId,leave.fromDate,leave.toDate,id),select:{id:true}});
+        if(conflict)throw new HttpError(409,'يوجد طلب إجازة متداخل مع هذه الفترة');
+      }
       if(status==='APPROVED' && leave.type==='سنوية'){
         const settings=await tx.companySettings.findUnique({where:{companyId:user.companyId}});
         const workingDays=settings?.workingDays||[0,1,2,3,4,6];
-        const approved=await tx.leaveRequest.findMany({where:{repId:leave.repId,type:'سنوية',status:'APPROVED'}});
+        const approved=await tx.leaveRequest.findMany({where:{repId:leave.repId,type:'سنوية',status:'APPROVED',id:{not:id}}});
         if(!remainingDays(approved,leave,workingDays,leave.rep.annualLeaveBalance))
           throw new HttpError(409,'الرصيد السنوي غير كافٍ لاعتماد الإجازة');
       }
-      const result=await tx.leaveRequest.updateMany({where:{id,status:'PENDING',companyId:user.companyId},
+      const result=await tx.leaveRequest.updateMany({where:{id,status:leave.status,companyId:user.companyId},
         data:{status,reviewedById:user.id,reviewedAt:new Date()}});
       if(result.count!==1)throw new HttpError(409,'تمت مراجعة الطلب سابقاً');
       await tx.auditLog.create({data:{companyId:user.companyId,actorId:user.id,action:'REVIEW',entity:'LEAVE',entityId:id}});

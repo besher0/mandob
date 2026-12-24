@@ -77,8 +77,8 @@ function PageContent({section}:{section:string}){
       user={user} navigateTo={navigateTo}/>;
   }
   if(user.role==='COMPANY_ADMIN'&&
-    ['dashboard','governorates','teams','coverage','sales','data','doctors','pharmacies','hospitals',
-      'reports','cycles','settings','access','products'].includes(section)){
+    ['dashboard','governorates','teams','users','coverage','sales','data','doctors','pharmacies','hospitals',
+      'reports','cycles','settings','access','products','visits','leaves'].includes(section)){
     return <CompanyAdminRoute section={section} revision={revision} refresh={refresh}
       user={user} navigateTo={navigateTo} governorate={companyGovernorate}/>;
   }

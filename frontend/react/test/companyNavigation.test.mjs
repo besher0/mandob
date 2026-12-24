@@ -11,25 +11,27 @@ test('company menu contains V2 navigation once, with no repeated medical tabs',(
   assert.equal(keys.length,new Set(keys).size,'Every company key must be unique');
   for(const key of ['doctors','pharmacies','hospitals'])
     assert.equal(keys.filter(item=>item===key).length,1,key+' duplicated');
-  const expected=['dashboard','governorates','teams','doctors','pharmacies',
+  const expected=['dashboard','governorates','teams','users','areas','doctors','pharmacies',
     'hospitals','coverage','sales','cycles','settings','access','products'];
   assert.deepEqual(keys.slice(0,expected.length),expected);
-  assert.doesNotMatch(companyMenu,/\['reports','التقارير'\]/);
+  assert.match(companyMenu,/\['reports','التقارير'\]/);
   assert.match(companyMenu,/\['sales','المبيعات'\]/);
   assert.match(companyMenu,/\['cycles','السايكل'\]/);
   assert.match(companyMenu,/\['settings','الإعدادات'\]/);
   assert.match(companyMenu,/\['access','الأدوار والموظفون'\]/);
 });
-test('reports tab is hidden only for company administrators, not other roles',()=>{
+test('reports tab is visible for company administrators, managers and reps',()=>{
   const managerMenu=menus.slice(menus.indexOf('TEAM_MANAGER:['),menus.indexOf('REP:['));
   const repMenu=menus.slice(menus.indexOf('REP:['));
-  assert.doesNotMatch(companyMenu,/\['reports','التقارير'\]/);
+  assert.match(companyMenu,/\['reports','التقارير'\]/);
   assert.match(managerMenu,/\['reports','التقارير'\]/);
   assert.match(repMenu,/\['reports','التقارير'\]/);
   const companyLayout=app.slice(app.indexOf('function PageLayout('),app.indexOf("if(user.role==='COMPANY_ADMIN'){",app.indexOf('function PageLayout(')));
   assert.match(companyLayout,/'coverage','sales','cycles','settings','access'/);
   assert.doesNotMatch(companyLayout,/'coverage','reports','cycles'/);
-  assert.match(app,/case 'reports':return <CompanyReportsPage/);
+  assert.match(app,/case 'reports':return <CompanyReportWorkspace/);
+  assert.match(app,/case 'visits':return <div className="company-manager-parity"><ManagerVisits/);
+  assert.match(app,/case 'leaves':return <div className="company-manager-parity"><ManagerLeaves/);
 });
 test('company cycle, settings and access are distinct routable pages',()=>{
   const from=app.indexOf('function CompanyAdminRoute(');
@@ -89,4 +91,11 @@ test('company sales navigation is visible and the dedicated sales role retains i
   const repMenu=menus.slice(menus.indexOf('REP:['));
   assert.doesNotMatch(managerMenu,/\['sales','المبيعات'\]/);
   assert.doesNotMatch(repMenu,/\['sales','المبيعات'\]/);
+});
+
+test('company teams, representatives and areas are independently accessible',()=>{
+  assert.match(companyMenu,/\['teams','الفرق'\],\['users','المندوبين'\],\['areas','المناطق'\]/);
+  assert.match(app,/case 'teams':case 'users':return <CompanyTeamsPage key=\{section\} mode=\{section\}/);
+  assert.match(app,/mode==='users'&&<CompanyRepresentativesTable/);
+  assert.match(app,/mode==='teams'&&\(!teams/);
 });

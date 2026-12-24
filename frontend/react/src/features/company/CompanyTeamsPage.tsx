@@ -10,7 +10,7 @@ import {CompanyRepresentativesTable} from './CompanyRepresentativesTable';
 import {Teams} from '../teams/Teams';
 import {CompanyEditRep,CompanyCreateUser} from '../users/Users';
 
-function CompanyTeamsPage({refresh,done,user,governorate}:Any){
+function CompanyTeamsPage({refresh,done,user,governorate,mode='teams'}:Any){
   const {from,to}=companyWeekBounds();
   const [cityFilter,setCityFilter]=useState(governorate||'all');
   const [selectedTeamId,setSelectedTeamId]=useState<string|null>(null);
@@ -149,11 +149,9 @@ function CompanyTeamsPage({refresh,done,user,governorate}:Any){
   </div>;
 
   return <div className="company-teams-page">
-    <CompanyLegacyHead title="الفرق ومدراء الفرق" subtitle="متابعة الفرق ومدراء الفرق والمندوبين حسب المحافظة"
+    <CompanyLegacyHead title={mode==='users'?'المندوبين':'الفرق ومدراء الفرق'} subtitle={mode==='users'?'إدارة مندوبي الشركة حسب المحافظة':'متابعة الفرق ومدراء الفرق حسب المحافظة'}
       actions={<>
-        <button className="outline-button" type="button" onClick={()=>setAdvanced('teams')}>إدارة الفرق</button>
-        <button className="outline-button" type="button" onClick={()=>setAdvanced('users')}>إدارة المندوبين</button>
-        <button className="primary-button" type="button" onClick={()=>showAssignment()}>+ إضافة مدير فريق</button>
+        {mode==='users'?<button className="primary-button" type="button" onClick={()=>setAdvanced('users')}>+ إضافة مندوب</button>:<><button className="outline-button" type="button" onClick={()=>setAdvanced('teams')}>إدارة الفرق</button><button className="primary-button" type="button" onClick={()=>showAssignment()}>+ إضافة مدير فريق</button></>}
       </>}/>
     {errors.length>0&&<Notice kind="error">{errors[0]}</Notice>}
     {managerChangeError&&<Notice kind="error">{managerChangeError}</Notice>}
@@ -161,7 +159,7 @@ function CompanyTeamsPage({refresh,done,user,governorate}:Any){
       <select value={cityFilter} onChange={e=>setCityFilter(e.target.value)}>
         <option value="all">كل المحافظات</option>{cities.map(city=><option key={city} value={city}>{city}</option>)}
       </select></label></div>
-    {!teams&&!teamsError?<Empty text="جارٍ تحميل الفرق..."/>:
+    {mode==='teams'&&(!teams&&!teamsError?<Empty text="جارٍ تحميل الفرق..."/>:
       !visibleTeams.length?<Empty text="لا توجد فرق ضمن الفلتر الحالي"/>:
       <section className="company-v2-teams-panel" aria-label="الفرق ومدراء الفرق">
         <h3>الفرق ومدراء الفرق</h3>
@@ -204,11 +202,11 @@ function CompanyTeamsPage({refresh,done,user,governorate}:Any){
             })}</tbody>
           </table>
         </div>
-      </section>}
-    <CompanyRepresentativesTable refresh={refresh} cityFilter={cityFilter}
+      </section>)}
+    {mode==='users'&&<CompanyRepresentativesTable refresh={refresh} cityFilter={cityFilter}
       provinces={provinces} onEdit={(repId:string)=>{
         setEditingRepId(repId);setAdvanced('users');
-      }}/>
+      }}/>}
 
     {addManager&&<CompanyV2ManagerEditor
       managers={managers} cities={cities} city={managerCity} onCityChange={setManagerCity}

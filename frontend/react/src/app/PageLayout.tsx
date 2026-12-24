@@ -42,15 +42,15 @@ function PageLayout({user,revision,onLogout,onRefresh}:Any){
     ['dashboard','analytics','reports','profile'].includes(key)):
     user.role==='TEAM_MANAGER'?menu.filter(([key]:[string,string])=>key!=='area-coverage'):
     user.role==='COMPANY_ADMIN'?menu.filter(([key]:[string,string])=>
-      ['dashboard','governorates','teams','doctors','pharmacies','hospitals',
-        'coverage','sales','cycles','settings','access','products'].includes(key)):menu;
+      ['dashboard','governorates','teams','users','areas','doctors','pharmacies','hospitals',
+        'coverage','sales','cycles','settings','access','products','visits','reports','leaves'].includes(key)):menu;
   const managerIcons:Record<string,string>={
     dashboard:'⌂',users:'♙',teams:'▦',areas:'▤',doctors:'♙',pharmacies:'✚',hospitals:'▤',
     visits:'⊙',leaves:'☼',reports:'▥',frequency:'◴',products:'▣',settings:'⚙','area-coverage':'◎'
   };
   const companyIcons:Record<string,string>={
-    dashboard:'⌂',governorates:'▦',teams:'♙',doctors:'♙',pharmacies:'✚',
-    hospitals:'▤',coverage:'◔',sales:'▣',cycles:'◴',settings:'⚙',access:'♙',products:'▣'
+    dashboard:'⌂',governorates:'▦',teams:'▦',users:'♙',areas:'▤',doctors:'♙',pharmacies:'✚',
+    hospitals:'▤',coverage:'◔',sales:'▣',cycles:'◴',settings:'⚙',access:'♙',products:'▣',visits:'⊙',reports:'▥',leaves:'☼'
   };
   if(user.role==='SALES_MANAGER')return <div className="sales-manager-shell" dir="rtl">
     <aside className="sales-manager-sidebar">
@@ -91,12 +91,16 @@ function PageLayout({user,revision,onLogout,onRefresh}:Any){
         <header className="company-topbar">
           <div><h1>{title}</h1><p>{section==='dashboard'?'نظرة عامة على أداء الشركة':
             section==='governorates'?'متابعة وإدارة أداء الشركة حسب المحافظة':
-            section==='teams'?'إدارة الفرق ومدراء الفرق والمندوبين':
+            section==='teams'?'إدارة الفرق ومدراء الفرق':
+            section==='users'?'إدارة مندوبي الشركة':
+            section==='areas'?'إدارة المناطق ومجموعاتها':
             section==='coverage'?'متابعة التغطية حسب الفريق والمنطقة':
             section==='sales'?'إدارة طلبات المبيعات والوكلاء ومراجعة الطلبات':
             section==='doctors'?'إدارة أطباء المحافظة':
             section==='pharmacies'?'إدارة صيدليات المحافظة':
             section==='hospitals'?'إدارة مشافي المحافظة':
+            section==='visits'?'متابعة جولات مندوبي الشركة':
+            section==='leaves'?'مراجعة طلبات الإجازة':
             section==='reports'?'تقارير الأداء والزيارات والتغطية':
             section==='cycles'?'دورة العمل والتكرارات وأيام العمل':
             section==='access'?'الأدوار وحسابات الموظفين':

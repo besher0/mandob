@@ -83,6 +83,8 @@ const matrix=[
   ['GET','/api/reports/visits.xlsx','AM'],
   ['GET','/api/visits','AMR'],
   ['POST','/api/visits','R'],
+  ['PATCH','/api/visits/:id','A'],
+  ['DELETE','/api/visits/:id','A'],
   ['GET','/api/rep-leave-balance','R'],
   ['GET','/api/leaves','AMR'],
   ['POST','/api/leaves','R'],

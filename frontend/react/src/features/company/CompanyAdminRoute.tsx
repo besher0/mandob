@@ -41,7 +41,7 @@ function CompanyAdminRoute({section,revision,refresh,user,navigateTo,governorate
       navigate={navigateTo} governorate={governorate}/>;
     case 'governorates':return <CompanyGovernoratesPage refresh={revision} done={refresh}
       governorate={governorate} navigate={navigateTo}/>;
-    case 'teams':return <CompanyTeamsPage refresh={revision} done={refresh}
+    case 'teams':case 'users':return <CompanyTeamsPage key={section} mode={section} refresh={revision} done={refresh}
       user={user} governorate={governorate}/>;
     case 'coverage':return <CompanyCoveragePage refresh={revision} done={refresh} user={user} governorate={governorate}/>;
     case 'sales':return <CompanySalesPage refresh={revision} onSaved={refresh}/>;

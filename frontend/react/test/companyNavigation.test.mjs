@@ -11,7 +11,7 @@ test('company menu contains V2 navigation once, with no repeated medical tabs',(
   assert.equal(keys.length,new Set(keys).size,'Every company key must be unique');
   for(const key of ['doctors','pharmacies','hospitals'])
     assert.equal(keys.filter(item=>item===key).length,1,key+' duplicated');
-  const expected=['dashboard','governorates','teams','doctors','pharmacies',
+  const expected=['dashboard','governorates','teams','users','areas','doctors','pharmacies',
     'hospitals','coverage','sales','cycles','settings','access','products'];
   assert.deepEqual(keys.slice(0,expected.length),expected);
   assert.match(companyMenu,/\['reports','التقارير'\]/);
@@ -91,4 +91,11 @@ test('company sales navigation is visible and the dedicated sales role retains i
   const repMenu=menus.slice(menus.indexOf('REP:['));
   assert.doesNotMatch(managerMenu,/\['sales','المبيعات'\]/);
   assert.doesNotMatch(repMenu,/\['sales','المبيعات'\]/);
+});
+
+test('company teams, representatives and areas are independently accessible',()=>{
+  assert.match(companyMenu,/\['teams','الفرق'\],\['users','المندوبين'\],\['areas','المناطق'\]/);
+  assert.match(app,/case 'teams':case 'users':return <CompanyTeamsPage key=\{section\} mode=\{section\}/);
+  assert.match(app,/mode==='users'&&<CompanyRepresentativesTable/);
+  assert.match(app,/mode==='teams'&&\(!teams/);
 });

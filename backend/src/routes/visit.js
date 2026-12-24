@@ -1,6 +1,6 @@
 'use strict';
 const {prisma,HttpError,requireRole,visitScope,asDate,requireString,safeInt}=require('../auth');
-const {submitVisit,listVisit,visitHistorySelect}=require('../visit-service');
+const {submitVisit,listVisit,visitHistorySelect,adminEditVisit,adminDeleteVisit}=require('../visit-service');
 const {validId,requireCompany}=require('../route-helpers');
 const {checkedInput}=require('../request-validation');
 
@@ -10,6 +10,14 @@ function registerVisitRoutes(route){
     const take=safeInt(req.query.limit??100,'limit',1,200);
     const offset=safeInt(req.query.offset??0,'offset',0,100000);
     const where=visitScope(req.user),q=req.query||{};
+    if(q.teamId!==undefined||q.governorate!==undefined){
+      requireRole(req.user,['COMPANY_ADMIN']);
+      if(q.teamId!==undefined)where.teamIdAtVisit=validId(q.teamId);
+      if(q.governorate!==undefined){
+        const city=requireString(q.governorate,'المحافظة',120);
+        where.targets={some:{areaAtVisit:{OR:[{city},{province:{name:city}}]}}};
+      }
+    }
     if(q.type!==undefined){
       if(!['DOCTOR','PHARMACY','HOSPITAL'].includes(q.type))
         throw new HttpError(400,'نوع الجولة غير صحيح');
@@ -22,7 +30,7 @@ function registerVisitRoutes(route){
       where.repId=id;
     }
     if(q.areaId!==undefined)
-      where.targets={some:{areaIdAtVisit:validId(q.areaId)}};
+      where.targets={some:{...where.targets?.some,areaIdAtVisit:validId(q.areaId)}};
     if(q.search!==undefined){
       const query=requireString(q.search,'search',100);
       const match={contains:query,mode:'insensitive'};
@@ -46,6 +54,15 @@ function registerVisitRoutes(route){
       skip:offset,take,select:visitHistorySelect
     });
     res.json(visits.map(listVisit));
+  });
+  route('patch','/api/visits/:id',async(req,res)=>{
+    requireRole(req.user,['COMPANY_ADMIN']);
+    checkedInput(req.body,['visitDate','note']);
+    res.json(await adminEditVisit(req.user,validId(req.params.id),req.body));
+  });
+  route('delete','/api/visits/:id',async(req,res)=>{
+    requireRole(req.user,['COMPANY_ADMIN']);
+    res.json(await adminDeleteVisit(req.user,validId(req.params.id)));
   });
   route('post','/api/visits',async(req,res)=>{
     requireRole(req.user,['REP']);

@@ -14,22 +14,24 @@ test('company menu contains V2 navigation once, with no repeated medical tabs',(
   const expected=['dashboard','governorates','teams','doctors','pharmacies',
     'hospitals','coverage','sales','cycles','settings','access','products'];
   assert.deepEqual(keys.slice(0,expected.length),expected);
-  assert.doesNotMatch(companyMenu,/\['reports','التقارير'\]/);
+  assert.match(companyMenu,/\['reports','التقارير'\]/);
   assert.match(companyMenu,/\['sales','المبيعات'\]/);
   assert.match(companyMenu,/\['cycles','السايكل'\]/);
   assert.match(companyMenu,/\['settings','الإعدادات'\]/);
   assert.match(companyMenu,/\['access','الأدوار والموظفون'\]/);
 });
-test('reports tab is hidden only for company administrators, not other roles',()=>{
+test('reports tab is visible for company administrators, managers and reps',()=>{
   const managerMenu=menus.slice(menus.indexOf('TEAM_MANAGER:['),menus.indexOf('REP:['));
   const repMenu=menus.slice(menus.indexOf('REP:['));
-  assert.doesNotMatch(companyMenu,/\['reports','التقارير'\]/);
+  assert.match(companyMenu,/\['reports','التقارير'\]/);
   assert.match(managerMenu,/\['reports','التقارير'\]/);
   assert.match(repMenu,/\['reports','التقارير'\]/);
   const companyLayout=app.slice(app.indexOf('function PageLayout('),app.indexOf("if(user.role==='COMPANY_ADMIN'){",app.indexOf('function PageLayout(')));
   assert.match(companyLayout,/'coverage','sales','cycles','settings','access'/);
   assert.doesNotMatch(companyLayout,/'coverage','reports','cycles'/);
-  assert.match(app,/case 'reports':return <CompanyReportsPage/);
+  assert.match(app,/case 'reports':return <CompanyReportWorkspace/);
+  assert.match(app,/case 'visits':return <div className="company-manager-parity"><ManagerVisits/);
+  assert.match(app,/case 'leaves':return <div className="company-manager-parity"><ManagerLeaves/);
 });
 test('company cycle, settings and access are distinct routable pages',()=>{
   const from=app.indexOf('function CompanyAdminRoute(');

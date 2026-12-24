@@ -21,6 +21,11 @@ async function visitReport(user,query,{areaTargetsOnly=false}={}){
   const company=companyId(user),{from,to}=checkedWindow(query);
   const where={...visitScope(user),visitDate:{gte:from,lte:to}};
   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if(query?.teamId!==undefined||query?.governorate!==undefined){
+    if(user.role!=='COMPANY_ADMIN')throw new HttpError(403,'فلترة الشركة لمدير الشركة فقط');
+    if(query.teamId!==undefined){if(typeof query.teamId!=='string'||!uuid.test(query.teamId))throw new HttpError(400,'الفريق غير صالح');where.teamIdAtVisit=query.teamId;}
+    if(query.governorate!==undefined){const city=query.governorate;if(typeof city!=='string'||!city.trim()||city.length>120)throw new HttpError(400,'المحافظة غير صالحة');where.targets={some:{areaAtVisit:{OR:[{city},{province:{name:city}}]}}};}
+  }
   if(query?.repId!==undefined){
     if(typeof query.repId!=='string'||!uuid.test(query.repId))
       throw new HttpError(400,'المندوب غير صالح');
@@ -34,7 +39,7 @@ async function visitReport(user,query,{areaTargetsOnly=false}={}){
   if(query?.areaId!==undefined){
     if(typeof query.areaId!=='string'||!uuid.test(query.areaId))
       throw new HttpError(400,'المنطقة غير صالحة');
-    where.targets={some:{areaIdAtVisit:query.areaId}};
+    where.targets={some:{...where.targets?.some,areaIdAtVisit:query.areaId}};
   }
   if(query?.search!==undefined){
     if(typeof query.search!=='string'||!query.search.trim()||query.search.length>100)

@@ -5,7 +5,7 @@ import {api,patch} from '../../lib/appData';
 import {useData} from '../../lib/dataHooks';
 import {ManagerLegacyHead,managerInitials} from './ManagerUi';
 
-function LegacyManagerLeavesPage({refresh,done}:{refresh:number;done:()=>void}){
+function LegacyManagerLeavesPage({refresh,done,companyAdmin=false}:{refresh:number;done:()=>void;companyAdmin?:boolean}){
   const [status,setStatus]=useState(''),[busy,setBusy]=useState<string|null>(null);
   const [search,setSearch]=useState(''),[repId,setRepId]=useState('');
   const [from,setFrom]=useState(''),[to,setTo]=useState(''),[page,setPage]=useState(0);
@@ -21,7 +21,10 @@ function LegacyManagerLeavesPage({refresh,done}:{refresh:number;done:()=>void}){
     setFrom('');setTo('');setPage(0);};
   const [actionError,setActionError]=useState('');
   async function review(id:string,next:LeaveReviewStatus){
-    if(busy)return;setBusy(id);setActionError('');
+    if(busy)return;
+    const current=data?.find(row=>row.id===id);
+    if(current&&current.status!=='PENDING'&&!window.confirm('تأكيد تغيير قرار الإجازة السابق؟'))return;
+    setBusy(id);setActionError('');
     try{await patch('/leaves/'+id+'/status',{status:next});done();}
     catch(e:unknown){setActionError(e instanceof Error&&e.message?e.message:'تعذر تحديث الطلب');}
     finally{setBusy(null);}
@@ -69,10 +72,10 @@ function LegacyManagerLeavesPage({refresh,done}:{refresh:number;done:()=>void}){
             href={'/api/leaves/'+encodeURIComponent(leave.id)+'/attachment'}>
             📎 {leave.attachment.fileName} • تنزيل المرفق
           </a>}
-          {leave.status==='PENDING'&&<div className="request-actions manager-leave-actions">
-            <button className="approve" type="button" disabled={busy!==null}
+          {(leave.status==='PENDING'||companyAdmin)&&<div className="request-actions manager-leave-actions">
+            <button className="approve" type="button" disabled={busy!==null||leave.status==='APPROVED'}
               onClick={()=>review(leave.id,'APPROVED')}>قبول</button>
-            <button className="reject" type="button" disabled={busy!==null}
+            <button className="reject" type="button" disabled={busy!==null||leave.status==='REJECTED'}
               onClick={()=>review(leave.id,'REJECTED')}>رفض</button>
           </div>}
         </div>

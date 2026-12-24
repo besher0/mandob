@@ -91,6 +91,8 @@ async function submitVisit(user,input){
 
   const owner={companyId:company,repId:user.id};
   async function previous(){
+    const deleted=await prisma.auditLog.findFirst({where:{companyId:company,entity:'VISIT_CLIENT_ID',entityId:input.clientVisitId,action:'DELETE'},select:{id:true}});
+    if(deleted)throw new HttpError(409,'حذف مدير الشركة هذه الجولة سابقاً');
     const old=await prisma.visit.findUnique({where:{clientVisitId:input.clientVisitId},include});
     if(!old)return null;
     if(old.companyId!==owner.companyId||old.repId!==owner.repId||!sameVisit(old,input))
@@ -104,6 +106,8 @@ async function submitVisit(user,input){
   const {model,field}=TYPES[type];
   try{
     const result=await prisma.$transaction(async(tx)=>{
+      const deleted=await tx.auditLog.findFirst({where:{companyId:company,entity:'VISIT_CLIENT_ID',entityId:input.clientVisitId,action:'DELETE'},select:{id:true}});
+      if(deleted)throw new HttpError(409,'حذف مدير الشركة هذه الجولة سابقاً');
       const rep=await tx.user.findFirst({
         where:{id:user.id,companyId:company,role:'REP',active:true},
         select:{id:true,role:true,companyId:true,active:true,teamId:true,specialtyMode:true,
@@ -197,4 +201,51 @@ async function submitVisit(user,input){
     throw err;
   }
 }
-module.exports={submitVisit,listVisit,include,visitHistorySelect};
+async function adminVisitTransaction(user,id,work){
+  if(user.role!=='COMPANY_ADMIN')throw new HttpError(403,'ليس لديك صلاحية');
+  const c=companyId(user);
+  try{
+    return await prisma.$transaction(async tx=>{
+      const visit=await tx.visit.findFirst({where:{id,companyId:c},select:{id:true,repId:true,clientVisitId:true}});
+      if(!visit)throw new HttpError(404,'الجولة غير موجودة');
+      return work(tx,visit,c);
+    },{isolationLevel:'Serializable',maxWait:10000,timeout:20000});
+  }catch(err){
+    if(err.code==='P2034'||err.code==='P2025')throw new HttpError(409,'تغيرت الجولة، أعد المحاولة');
+    throw err;
+  }
+}
+async function adminEditVisit(user,id,payload){
+  const data={};
+  if(payload.visitDate!==undefined){
+    data.visitDate=asDate(payload.visitDate);
+    if(data.visitDate.getTime()>Date.now())throw new HttpError(400,'تاريخ الجولة لا يمكن أن يكون مستقبلياً');
+  }
+  if(payload.note!==undefined){
+    if(payload.note!==null&&(typeof payload.note!=='string'||payload.note.length>2000))
+      throw new HttpError(400,'ملاحظة الجولة غير صالحة');
+    data.note=payload.note?.trim()||null;
+  }
+  return adminVisitTransaction(user,id,async(tx,visit,c)=>{
+    const updated=await tx.visit.update({where:{id},data,select:visitHistorySelect});
+    await tx.auditLog.create({data:{companyId:c,actorId:user.id,action:'UPDATE',entity:'VISIT',entityId:id}});
+    return listVisit(updated);
+  });
+}
+async function adminDeleteVisit(user,id){
+  return adminVisitTransaction(user,id,async(tx,visit,c)=>{
+    // Reverse only actual recorded consumption, not quantities on legacy tours.
+    const debits=await tx.sampleMovement.findMany({where:{companyId:c,visitId:id,
+      movementType:'VISIT_CONSUMPTION',sourceType:'REP',sourceId:visit.repId}});
+    for(const debit of debits)await moveSampleStock(tx,{companyId:c,productId:debit.productId,
+      from:null,to:{type:'REP',id:visit.repId},quantity:debit.quantity,actorId:user.id,
+      movementType:'VISIT_REVERSAL',visitId:id});
+    await tx.visit.delete({where:{id}}); // DB cascades targets and products.
+    await tx.auditLog.createMany({data:[
+      {companyId:c,actorId:user.id,action:'DELETE',entity:'VISIT',entityId:id},
+      {companyId:c,actorId:user.id,action:'DELETE',entity:'VISIT_CLIENT_ID',entityId:visit.clientVisitId}
+    ]});
+    return {id,deleted:true};
+  });
+}
+module.exports={submitVisit,listVisit,include,visitHistorySelect,adminEditVisit,adminDeleteVisit};

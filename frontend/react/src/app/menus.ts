@@ -8,7 +8,7 @@ const menus:Record<string,Array<[string,string]>>={
     ['coverage','التغطية'],['sales','المبيعات'],['cycles','السايكل'],
     ['settings','الإعدادات'],['access','الأدوار والموظفون'],['products','الأصناف والعينات'],
     ['users','المندوبون'],['areas','المناطق'],
-    ['visits','الجولات'],['leaves','الإجازات'],['frequency','الإحصائيات'],
+    ['visits','الجولات'],['reports','التقارير'],['leaves','الإجازات'],['frequency','الإحصائيات'],
     ['area-coverage','تغطية المناطق']],
   TEAM_MANAGER:[['dashboard','لوحة التحكم'],['users','المندوبين'],['teams','الفرق'],
     ['doctors','الأطباء'],['pharmacies','الصيدليات'],['hospitals','المشافي'],['areas','المناطق'],

@@ -4,7 +4,7 @@ import EndLocationArea from '../../EndLocationArea';
 import {downloadFile} from '../../utils/downloadFile.mjs';
 import type {VisitHistoryRow,VisitDetails,DirectoryOption,UserOption} from '../../types/records';
 import {typeLabels} from '../../lib/appHelpers';
-import {api} from '../../lib/appData';
+import {api,patch} from '../../lib/appData';
 import {today} from '../../lib/formValues';
 import {useData} from '../../lib/dataHooks';
 import {ManagerLegacyHead} from './ManagerUi';
@@ -36,7 +36,23 @@ function ManagerVisitDetailsModal({selected,onClose}:{selected:VisitDetails|null
       </div>
     </div>||null;
 }
-function LegacyManagerVisitsPage({refresh}:{refresh:number}){
+function LegacyManagerVisitsPage({refresh,companyAdmin=false,done,governorate='all'}:{refresh:number;companyAdmin?:boolean;done?:()=>void;governorate?:string}){
+  const {data:teams}=useData<DirectoryOption[]>(companyAdmin?'/teams':null,refresh);
+  const [teamId,setTeamId]=useState('');
+  const [edit,setEdit]=useState<VisitHistoryRow|null>(null);
+  const [editDate,setEditDate]=useState(''),[editNote,setEditNote]=useState('');
+  const [mutationBusy,setMutationBusy]=useState(false),[mutationError,setMutationError]=useState('');
+  async function changeVisit(id:string,remove=false){
+    if(!companyAdmin||mutationBusy)return;
+    if(remove&&!window.confirm('حذف الجولة وكل زياراتها وإرجاع كميات العينات المخصومة المسجلة إلى رصيد المندوب؟'))return;
+    setMutationBusy(true);setMutationError('');
+    try{
+      if(remove)await api('/visits/'+encodeURIComponent(id),{method:'DELETE'});
+      else await patch('/visits/'+encodeURIComponent(id),{visitDate:editDate,note:editNote});
+      setEdit(null);setSelected(null);setPage(0);done?.();
+    }catch(e:unknown){setMutationError(e instanceof Error?e.message:'تعذر حفظ التعديل');}
+    finally{setMutationBusy(false);}
+  }
   const {data:users}=useData<UserOption[]>('/users',refresh);
   const {data:areas}=useData<DirectoryOption[]>('/areas',refresh);
   const [areaId,setAreaId]=useState('');
@@ -45,13 +61,15 @@ function LegacyManagerVisitsPage({refresh}:{refresh:number}){
   const [search,setSearch]=useState(''),[type,setType]=useState(''),[repId,setRepId]=useState('');
   const [from,setFrom]=useState(''),[to,setTo]=useState(''),[selected,setSelected]=useState<VisitHistoryRow|null>(null);
   const params=new URLSearchParams({limit:'100',offset:String(page*100)});
+  if(companyAdmin&&teamId)params.set('teamId',teamId);
+  if(companyAdmin&&governorate!=='all')params.set('governorate',governorate);
   if(type)params.set('type',type);if(repId)params.set('repId',repId);
   if(areaId)params.set('areaId',areaId);
   if(search.trim())params.set('search',search.trim());
   if(from)params.set('from',from);if(to)params.set('to',to);
   const {data,error}=useData<VisitHistoryRow[]>('/visits?'+params.toString(),refresh);
   const shown=data||[];
-  const reset=()=>{setSearch('');setType('');setRepId('');setAreaId('');
+  const reset=()=>{setSearch('');setType('');setRepId('');setAreaId('');setTeamId('');
     setFrom('');setTo('');setPage(0);};
   async function exportVisits(){
     if(busy)return;setBusy(true);setExportError('');
@@ -60,6 +78,8 @@ function LegacyManagerVisitsPage({refresh}:{refresh:number}){
       const initial=new Date(end+'T00:00:00Z');
       initial.setUTCDate(initial.getUTCDate()-6);
       const query=new URLSearchParams({from:from||initial.toISOString().slice(0,10),to:end});
+      if(companyAdmin&&teamId)query.set('teamId',teamId);
+      if(companyAdmin&&governorate!=='all')query.set('governorate',governorate);
       if(type)query.set('type',type);if(repId)query.set('repId',repId);
       if(areaId)query.set('areaId',areaId);if(search.trim())query.set('search',search.trim());
       await downloadFile('/api/reports/visits.xlsx?'+query.toString(),'idm-team-visits.xlsx','تعذر تصدير السجل');
@@ -67,7 +87,7 @@ function LegacyManagerVisitsPage({refresh}:{refresh:number}){
     finally{setBusy(false);}
   }
   return <div className="manager-legacy-page">
-    <ManagerLegacyHead title="الجولات" subtitle="متابعة الجولات المنتهية من مندوبي الفريق"
+    <ManagerLegacyHead title="الجولات" subtitle={companyAdmin?'متابعة الجولات المنتهية من مندوبي الشركة':'متابعة الجولات المنتهية من مندوبي الفريق'}
       actions={<button className="btn" type="button" disabled={busy}
         onClick={exportVisits}>{busy?'جارٍ التصدير...':'تصدير السجل Excel'}</button>}/>
     <div className="toolbar manager-toolbar manager-tour-toolbar">
@@ -77,6 +97,7 @@ function LegacyManagerVisitsPage({refresh}:{refresh:number}){
       <select className="select" value={type} onChange={e=>{setType(e.target.value);setPage(0)}}>
         <option value="">كل أنواع الجولات</option>{Object.entries(typeLabels).map(([value,label])=>
           <option key={value} value={value}>{label}</option>)}</select>
+      {companyAdmin&&<select aria-label="الفريق" className="select" value={teamId} onChange={e=>{setTeamId(e.target.value);setPage(0)}}><option value="">كل الفرق</option>{(teams||[]).map(team=><option key={team.id} value={team.id}>{team.name}</option>)}</select>}
       <select className="select" value={repId} onChange={e=>{setRepId(e.target.value);setPage(0)}}>
         <option value="">كل المندوبين</option>{(users||[]).filter((x)=>x.role==='REP').map((x)=>
           <option key={x.id} value={x.id}>{x.name}</option>)}</select>
@@ -92,6 +113,7 @@ function LegacyManagerVisitsPage({refresh}:{refresh:number}){
     </div>
     {error&&<Notice kind="error">{error}</Notice>}
     {exportError&&<Notice kind="error">{exportError}</Notice>}
+    {mutationError&&<Notice kind="error">{mutationError}</Notice>}
     
     <div className="card table-card manager-table-card">
       {!data&&!error?<Empty text="جارٍ تحميل الجولات..."/>:!shown.length?<Empty/>:
@@ -101,7 +123,7 @@ function LegacyManagerVisitsPage({refresh}:{refresh:number}){
           <td>{visit.repName}</td><td>{typeLabels[visit.type]||visit.type}</td>
           <td>{[...new Set((visit.targets||[]).map((x)=>x.areaNameAtVisit).filter(Boolean))].join('، ')||'—'}</td>
           <td>{visit.targets?.length||0}</td><td>{visit.visitDate}</td>
-          <td><button className="btn" type="button" onClick={()=>setSelected(visit)}>عرض التفاصيل</button></td>
+          <td><button className="btn" type="button" onClick={()=>setSelected(visit)}>عرض التفاصيل</button>{companyAdmin&&<><button type="button" className="btn secondary" disabled={mutationBusy} onClick={()=>{setMutationError('');setEdit(visit);setEditDate(visit.visitDate);setEditNote(visit.note||'')}}>تعديل</button><button type="button" className="btn danger" disabled={mutationBusy} onClick={()=>changeVisit(visit.id,true)}>حذف</button></>}</td>
         </tr>)}</tbody></table>}
     </div>
     <div className="manager-pagination">
@@ -111,6 +133,7 @@ function LegacyManagerVisitsPage({refresh}:{refresh:number}){
       <button className="btn secondary" type="button" disabled={!data||data.length<100}
         onClick={()=>setPage(n=>n+1)}>التالي</button>
     </div>
+    {edit&&<div className="modal-backdrop show manager-inline-modal"><div className="modal" role="dialog" aria-modal="true" aria-label="تعديل الجولة"><div className="modal-head"><h3>تعديل الجولة</h3><button type="button" className="close-btn" onClick={()=>setEdit(null)}>✕</button></div><form onSubmit={e=>{e.preventDefault();changeVisit(edit.id)}}><label className="field">التاريخ<input required type="date" max={today()} value={editDate} onChange={e=>setEditDate(e.target.value)}/></label><label className="field">الملاحظة<textarea maxLength={2000} value={editNote} onChange={e=>setEditNote(e.target.value)}/></label>{mutationError&&<Notice kind="error">{mutationError}</Notice>}<button className="btn" disabled={mutationBusy} type="submit">حفظ</button></form></div></div>}
     <ManagerVisitDetailsModal selected={selected} onClose={()=>setSelected(null)}/>
   </div>;
 }

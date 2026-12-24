@@ -35,6 +35,18 @@ function registerReportRoutes(route,auditWrite){
     if(req.user.role==='TEAM_MANAGER')
       where.teamIdAtSubmission=req.user.teamId||'__UNASSIGNED__';
 
+    if(req.query.teamId!==undefined||req.query.repId!==undefined||req.query.governorate!==undefined){
+      requireRole(req.user,['COMPANY_ADMIN']);
+      if(req.query.teamId!==undefined)where.teamIdAtSubmission=validId(req.query.teamId);
+      if(req.query.repId!==undefined)where.repId=validId(req.query.repId);
+      if(req.query.governorate!==undefined){
+        const city=req.query.governorate;
+        if(typeof city!=='string'||!city.trim()||city.length>120)throw new HttpError(400,'المحافظة غير صالحة');
+        const teams=await prisma.team.findMany({where:{companyId:where.companyId,province:{name:city}},select:{id:true}});
+        const teamIds=teams.map(team=>team.id);
+        where.AND=[{OR:[{teamIdAtSubmission:{in:teamIds}},{teamIdAtSubmission:null,rep:{repAreas:{some:{area:{OR:[{city},{province:{name:city}}]}}}}}]}];
+      }
+    }
     // Preserve the old array response for existing company/manager screens.
     // The REP history opts in to a stable keyset cursor (createdAt,id) so
     // newly submitted reports cannot shift pages and skip/duplicate rows.
@@ -59,7 +71,7 @@ function registerReportRoutes(route,auditWrite){
     const found=await prisma.repReportSubmission.findMany({
       where:scopedWhere,orderBy:[{createdAt:'desc'},{id:'desc'}],
       take:paginated?limit+1:50,
-      select:{id:true,fromDate:true,toDate:true,createdAt:true,
+      select:{id:true,repId:true,fromDate:true,toDate:true,createdAt:true,
         rep:{select:{name:true}},teamIdAtSubmission:true}
     });
     const more=paginated&&found.length>limit;
@@ -77,7 +89,7 @@ function registerReportRoutes(route,auditWrite){
     const totalsById=new Map(totals.map(row=>[row.id,row]));
     const items=submissions.map(row=>({
       id:row.id,from:formatDate(row.fromDate),to:formatDate(row.toDate),
-      createdAt:row.createdAt,repName:row.rep.name,
+      createdAt:row.createdAt,repId:row.repId,repName:row.rep.name,
       teamIdAtSubmission:row.teamIdAtSubmission,
       totalTargets:totalsById.get(row.id)?.totalTargets??0,
       tours:totalsById.get(row.id)?.tours??0

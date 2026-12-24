@@ -10,8 +10,20 @@ import {printRepReport} from '../reports/printRepReport';
 import {ManagerLegacyHead,ManagerLegacyToolbar,managerInitials} from './ManagerUi';
 import {useCloseOnEscape} from '../../hooks/useCloseOnEscape';
 
-function LegacyManagerReportsPage({refresh,user}:Any){
-  const {data,error}=useData('/rep-reports',refresh);
+function LegacyManagerReportsPage({refresh,user,governorate='all'}:Any){
+  const companyAdmin=user?.role==='COMPANY_ADMIN';
+  const [teamId,setTeamId]=useState(''),[repId,setRepId]=useState('');
+  const {data:teams}=useData(companyAdmin?'/teams':null,refresh);
+  const {data:users}=useData(companyAdmin?'/users':null,refresh);
+  const [cursors,setCursors]=useState<string[]>([]);
+  const filters=new URLSearchParams();
+  if(companyAdmin&&teamId)filters.set('teamId',teamId);
+  if(companyAdmin&&repId)filters.set('repId',repId);
+  if(companyAdmin&&governorate!=='all')filters.set('governorate',governorate);
+  const query=new URLSearchParams(filters);
+  if(companyAdmin){query.set('paginated','true');query.set('limit','50');if(cursors.length)query.set('cursor',cursors[cursors.length-1]);}
+  const {data:response,error}=useData('/rep-reports'+(query.size?'?'+query.toString():''),refresh);
+  const data=companyAdmin?response?.items:response;
   const [search,setSearch]=useState(''),[selected,setSelected]=useState('');
   const [submittedFrom,setSubmittedFrom]=useState(''),[submittedTo,setSubmittedTo]=useState('');
   useCloseOnEscape(Boolean(selected),()=>setSelected(''));
@@ -35,7 +47,8 @@ function LegacyManagerReportsPage({refresh,user}:Any){
     if(exportBusy)return;
     setExportBusy(true);setExportError('');
     try{
-      const params=new URLSearchParams({from:exportFrom,to:exportTo});
+      const params=new URLSearchParams(filters);
+      params.set('from',exportFrom);params.set('to',exportTo);
       await downloadFile('/api/reports/visits.xlsx?'+params.toString(),'idm-team-unified-report.xlsx','تعذر تنزيل التقرير');
     }catch(err:Any){setExportError(err.message||'تعذر تنزيل التقرير');}
     finally{setExportBusy(false);}
@@ -51,13 +64,14 @@ function LegacyManagerReportsPage({refresh,user}:Any){
   const areas=[...new Set(rows.flatMap((row:Any)=>
     (row.targets||[]).map((target:Any)=>target.area).filter(Boolean)))];
   return <div className="manager-legacy-page manager-reports-page">
-    <ManagerLegacyHead title="التقارير" subtitle="مراجعة واعتماد تقارير الفريق"
+    <ManagerLegacyHead title="التقارير" subtitle={companyAdmin?'مراجعة تقارير جميع مندوبي الشركة':'مراجعة واعتماد تقارير الفريق'}
       actions={<button className="btn" type="button" onClick={exportUnified}
         disabled={exportBusy||!exportFrom||!exportTo}>
         {exportBusy?'جارٍ التصدير...':'تنزيل تقرير موحد'}</button>}/>
     {exportError&&<Notice kind="error">{exportError}</Notice>}
       <div className="manager-reports-filter-toolbar">
         <ManagerLegacyToolbar search={search} setSearch={setSearch}/>
+        {companyAdmin&&<><select aria-label="الفريق" className="select" value={teamId} onChange={e=>{setTeamId(e.target.value);setCursors([])}}><option value="">كل الفرق</option>{(teams||[]).map((team:Any)=><option key={team.id} value={team.id}>{team.name}</option>)}</select><select aria-label="المندوب" className="select" value={repId} onChange={e=>{setRepId(e.target.value);setCursors([])}}><option value="">كل المندوبين</option>{(users||[]).filter((u:Any)=>u.role==='REP').map((u:Any)=><option key={u.id} value={u.id}>{u.name}</option>)}</select></>}
         <label className="manager-date-field">رفع من
           <input type="date" className="select" value={submittedFrom}
             onChange={e=>setSubmittedFrom(e.target.value)}/></label>
@@ -86,6 +100,7 @@ function LegacyManagerReportsPage({refresh,user}:Any){
         {data&&shown.length===0&&<Empty text="لا توجد تقارير مطابقة للفلاتر الحالية"/>}
         {!data&&!error&&<Empty text="جارٍ تحميل التقارير..."/>}
       </div>
+    {companyAdmin&&<div className="manager-pagination"><button className="btn secondary" type="button" disabled={!cursors.length} onClick={()=>setCursors(old=>old.slice(0,-1))}>السابق</button><span>الصفحة {cursors.length+1}</span><button className="btn secondary" type="button" disabled={!response?.nextCursor} onClick={()=>setCursors(old=>[...old,response.nextCursor])}>التالي</button></div>}
     {selected&&<div className="modal-backdrop show manager-inline-modal manager-report-review-backdrop"
       onMouseDown={e=>{if(e.currentTarget===e.target)setSelected('')}}>
       <div className="modal manager-report-review-modal" role="dialog" aria-modal="true" aria-label="مراجعة تقرير الزيارات">

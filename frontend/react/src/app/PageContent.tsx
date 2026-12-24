@@ -78,7 +78,7 @@ function PageContent({section}:{section:string}){
   }
   if(user.role==='COMPANY_ADMIN'&&
     ['dashboard','governorates','teams','coverage','sales','data','doctors','pharmacies','hospitals',
-      'reports','cycles','settings','access','products'].includes(section)){
+      'reports','cycles','settings','access','products','visits','leaves'].includes(section)){
     return <CompanyAdminRoute section={section} revision={revision} refresh={refresh}
       user={user} navigateTo={navigateTo} governorate={companyGovernorate}/>;
   }

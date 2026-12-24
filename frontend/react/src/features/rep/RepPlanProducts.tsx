@@ -4,6 +4,7 @@ import {today} from '../../lib/formValues';
 import {useData} from '../../lib/dataHooks';
 
 function RepPlanProducts({refresh,user,navigate}:Any){
+  const {data:pmNotes,error:pmError}=useData('/rep/product-manager-notes',refresh);
   const {data:plan,error:planError}=useData('/rep-plan',refresh);
   const {data:workspace,error:workspaceError}=useData('/rep-workspace-summary',refresh);
   const {data:settings,error:settingsError}=useData('/settings',refresh);
@@ -86,6 +87,8 @@ function RepPlanProducts({refresh,user,navigate}:Any){
     <div className="rep-legacy-company-note">
       {plan?.managerInstructions||'لا توجد تعليمات جديدة من المدير حالياً.'}
     </div>
+    <div className="rep-section-heading"><h2>ملاحظات مدير المنتج</h2></div>
+    {pmError?<Notice kind="error">{pmError}</Notice>:pmNotes?.length?pmNotes.map((n:Any)=><div key={n.id} className="rep-legacy-company-note" style={{whiteSpace:'pre-wrap'}}>{n.body}</div>):<Empty text="لا توجد ملاحظات جديدة"/>}
   </div>;
 }
 

@@ -54,6 +54,8 @@ async function submitVisit(user,input){
   const company=companyId(user);
   const type=input?.type;
   if(!Object.hasOwn(TYPES,type))throw new HttpError(400,'نوع الجولة غير صحيح');
+  const pm=input?.productManagerNote;
+  if(pm!==undefined&&(typeof pm!=='string'||pm.length>2000))throw new HttpError(400,'ملاحظة مدير المنتج غير صالحة');
   const rawNote=input?.note;
   if(rawNote!==undefined&&rawNote!==null&&
     (typeof rawNote!=='string'||rawNote.length>2000))
@@ -179,6 +181,7 @@ async function submitVisit(user,input){
           }))}}:{})
         },include
       });
+      if(pm?.trim())await tx.productManagerNote.create({data:{companyId:company,authorId:user.id,targetType:'INBOX',targetId:created.id,body:pm.trim()}});
       // A promotional mention with quantity zero is allowed; samples handed
       // out during the tour must debit the rep's custody exactly once.
       for(const item of products){

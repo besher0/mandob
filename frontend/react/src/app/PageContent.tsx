@@ -1,4 +1,3 @@
-import {ProductManagerPage} from '../features/product-manager/ProductManagerPage';
 import {lazy} from 'react';
 import {SalesManagerPage} from './SalesWorkspace';
 import {useOutletContext,useSearchParams} from 'react-router-dom';
@@ -35,6 +34,7 @@ import type {RouteContext} from '../types/session';
 
 
 
+const ProductManagerPage=lazy(()=>import('../features/product-manager/ProductManagerPage').then(module=>({default:module.ProductManagerPage})));
 const Dashboard=lazy(()=>import('../features/dashboard/Dashboard').then(module=>({default:module.Dashboard})));
 const TeamManagerHome=lazy(()=>import('../features/manager/TeamManagerHome').then(module=>({default:module.TeamManagerHome})));
 const RepHome=lazy(()=>import('../features/rep/RepHome').then(module=>({default:module.RepHome})));

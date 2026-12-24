@@ -8,6 +8,13 @@ const path=require('node:path');
 // Maintain an explicit executable permission matrix for every active v2 route.
 // New routes must be added here, otherwise this test fails before issuing requests.
 const matrix=[
+  ['GET','/api/product-manager/targets','P'],
+  ['GET','/api/product-manager/notes','P'],
+  ['POST','/api/product-manager/notes','P'],
+  ['PATCH','/api/product-manager/notes/:id','P'],
+  ['DELETE','/api/product-manager/notes/:id','P'],
+  ['GET','/api/product-manager/inbox','P'],
+  ['GET','/api/rep/product-manager-notes','R'],
   ['GET','/api/companies','S'],
   ['POST','/api/companies','S'],
   ['POST','/api/companies/:id/admins','S'],
@@ -193,7 +200,8 @@ test('v2 API route inventory and role/tenant authorization matrix',{
       // visibility that belongs only to assigned REP accounts.
       {repId:manager.id,areaId:a3.id}
     ]});
-    const users={S:root,A:admin,M:manager,R:rep};
+    const pm=await prisma.user.create({data:{name:'Product manager',role:'PRODUCT_MANAGER',companyId:ca.id,username:'rbac-pm-'+seed,passwordHash:hashPassword(password)}});
+    const users={S:root,A:admin,M:manager,R:rep,P:pm};
     const cookies={};
     for(const [role,user] of Object.entries(users)){
       const login=await call('/api/login','POST',{username:user.username,password});
@@ -215,6 +223,8 @@ test('v2 API route inventory and role/tenant authorization matrix',{
         .replace('/doctors/:id','/doctors/'+doctor.id)
         .replace('/pharmacies/:id','/pharmacies/'+randomUUID())
         .replace('/hospitals/:id','/hospitals/'+randomUUID())
+         .replace('/product-manager/notes/:id','/product-manager/notes/'+randomUUID())
+        .replace('/visits/:id','/visits/'+randomUUID())
         .replace('/leaves/:id','/leaves/'+randomUUID())
         .replace('/rep-reports/:id','/rep-reports/'+randomUUID())
         .replace('/reps/:repId','/reps/'+rep.id);
@@ -229,7 +239,7 @@ test('v2 API route inventory and role/tenant authorization matrix',{
       assert.equal(anonymous.status,401,
         'Unauthenticated '+method+' '+pattern+' returned '+anonymous.status);
       checks++;
-      for(const role of ['S','A','M','R']){
+      for(const role of ['S','A','M','R','P']){
         // Force validation failure for optional PATCH payloads so this matrix
         // stays read-only even for roles authorized to edit user/settings data.
         const payload=method==='PATCH'&&pattern==='/api/users/:id'?{name:null}:
@@ -250,7 +260,7 @@ test('v2 API route inventory and role/tenant authorization matrix',{
         checks++;
       }
     }
-    assert.equal(checks,matrix.length*5);
+    assert.equal(checks,matrix.length*6);
     // Company medical catalog must return both active and archived records.
     // This protects the pharmacy/hospital pages from accidental API regressions.
     for(const kind of ['pharmacies','hospitals']){

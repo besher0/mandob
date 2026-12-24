@@ -1,6 +1,7 @@
 export const ROLE_PREFIXES={
   SUPER_ADMIN:'super-admin',
   COMPANY_ADMIN:'company',
+  PRODUCT_MANAGER:'product-manager',
   SALES_MANAGER:'sales-manager',
   TEAM_MANAGER:'manager',
   REP:'rep'

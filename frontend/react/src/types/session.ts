@@ -1,4 +1,4 @@
-export type Role='SUPER_ADMIN'|'COMPANY_ADMIN'|'TEAM_MANAGER'|'REP'|'SALES_MANAGER';
+export type Role='SUPER_ADMIN'|'COMPANY_ADMIN'|'TEAM_MANAGER'|'REP'|'SALES_MANAGER'|'PRODUCT_MANAGER';
 
 export interface SessionUser {
   id:string;

@@ -265,10 +265,10 @@ export function CompanyV2UserEditor({teams,areas,products,specialties,loading,lo
   const options=[...new Set(itemizeSpecialties(specialties))];
   const activeProducts=products.filter(p=>p.active).map(p=>({id:p.id,name:p.name}));
   async function submit(event:React.FormEvent){
-    event.preventDefault();if(pending.current||(role!=='SALES_MANAGER'&&(loading||loadError)))return;
+    event.preventDefault();if(pending.current||(!['SALES_MANAGER','PRODUCT_MANAGER'].includes(role)&&(loading||loadError)))return;
     pending.current=true;setBusy(true);setError('');
     try{
-      if(role==='SALES_MANAGER'){await onSave({name:name.trim(),username:username.trim(),password,role});return;}
+      if(['SALES_MANAGER','PRODUCT_MANAGER'].includes(role)){await onSave({name:name.trim(),username:username.trim(),password,role});return;}
       const payload:Row={name:name.trim(),username:username.trim(),password,role,areaIds};
       if(role==='TEAM_MANAGER')payload.teamIds=teamIds;
       else Object.assign(payload,{teamId:teamId||null,specialtyMode:custom?'CUSTOM':'TEAM',
@@ -289,7 +289,7 @@ export function CompanyV2UserEditor({teams,areas,products,specialties,loading,lo
           maxLength={72} autoComplete="new-password" value={password}
           onChange={e=>setPassword(e.target.value)}/><small>12 حرفاً على الأقل</small></label>
         <label className={s.editorField}>الدور<select value={role} onChange={e=>setRole(e.target.value)}>
-          <option value="REP">مندوب</option><option value="TEAM_MANAGER">مدير فريق</option><option value="SALES_MANAGER">مدير مبيعات</option>
+          <option value="REP">مندوب</option><option value="TEAM_MANAGER">مدير فريق</option><option value="SALES_MANAGER">مدير مبيعات</option><option value="PRODUCT_MANAGER">مدير منتج</option>
         </select></label>
         {role==='REP'&&<>
           <label className={s.editorField}>الفريق<select value={teamId} onChange={e=>setTeamId(e.target.value)}>
@@ -314,13 +314,13 @@ export function CompanyV2UserEditor({teams,areas,products,specialties,loading,lo
           chosen={inherited.map((p:Row)=>p.id)} onChange={()=>{}} disabled/>:
           <Choices title="أصناف المندوب بدون فريق" items={activeProducts} chosen={productIds} onChange={setProductIds}/>}
       </>:null}
-      {role!=='SALES_MANAGER'&&<Choices title="المناطق" items={areas.map(item=>({id:item.id,name:item.name}))}
+      {!['SALES_MANAGER','PRODUCT_MANAGER'].includes(role)&&<Choices title="المناطق" items={areas.map(item=>({id:item.id,name:item.name}))}
         chosen={areaIds} onChange={setAreaIds}/>}
-      {role!=='SALES_MANAGER'&&loading&&!loadError&&<p role="status">جارٍ تحميل البيانات...</p>}
-      {(error||(role!=='SALES_MANAGER'&&loadError))&&<p className="manager-v2-editor-error" role="alert">{error||loadError}</p>}
+      {!['SALES_MANAGER','PRODUCT_MANAGER'].includes(role)&&loading&&!loadError&&<p role="status">جارٍ تحميل البيانات...</p>}
+      {(error||(!['SALES_MANAGER','PRODUCT_MANAGER'].includes(role)&&loadError))&&<p className="manager-v2-editor-error" role="alert">{error||loadError}</p>}
       <div className={`${s.dialogFooter} manager-v2-editor-footer`}>
         <button className={`${s.btn} manager-v2-editor-primary`} type="submit"
-          disabled={busy||(role!=='SALES_MANAGER'&&(loading||Boolean(loadError)))}>{busy?'جارٍ الحفظ…':'حفظ المستخدم'}</button>
+          disabled={busy||(!['SALES_MANAGER','PRODUCT_MANAGER'].includes(role)&&(loading||Boolean(loadError)))}>{busy?'جارٍ الحفظ…':'حفظ المستخدم'}</button>
         <button className={`${s.btn} ${s.secondary}`} type="button" onClick={onClose} disabled={busy}>إلغاء</button>
       </div>
     </form>

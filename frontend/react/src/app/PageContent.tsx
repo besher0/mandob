@@ -1,3 +1,4 @@
+import {ProductManagerPage} from '../features/product-manager/ProductManagerPage';
 import {lazy} from 'react';
 import {SalesManagerPage} from './SalesWorkspace';
 import {useOutletContext,useSearchParams} from 'react-router-dom';
@@ -69,6 +70,7 @@ const Companies=lazy(()=>import('../features/companies/Companies').then(module=>
 function PageContent({section}:{section:string}){
   const {user,revision,refresh,navigateTo,onLogout,companyGovernorate='all'}=useOutletContext<RouteContext>();
   const [params]=useSearchParams();
+  if(user.role==='PRODUCT_MANAGER')return <ProductManagerPage key={section} section={section} refresh={revision} done={refresh}/>;
   if(user.role==='SALES_MANAGER')return <SalesManagerPage key={section} section={section==='sales'?'sales':'visits'} refresh={revision} onSaved={refresh}/>;
   const queryArea=params.get('areaId');
   const queryType=params.get('type');

@@ -23,6 +23,7 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
   const [areaByTarget,setAreaByTarget]=useState<Record<string,string>>({});
   const [samplesByTarget,setSamplesByTarget]=useState<SamplesByTarget>({});
   const [editingSamples,setEditingSamples]=useState(false);
+  const [pmNote,setPmNote]=useState('');
   const [visitNote,setVisitNote]=useState('');
   const [visitDate,setVisitDate]=useState(today());
   const [search,setSearch]=useState('');
@@ -120,7 +121,7 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
   function chooseType(next:string){
     if(next!==type){
       setType(next);setSelectedAreaIds([]);setTargetIds([]);setAreaByTarget({});
-      setSamplesByTarget({});setEditingSamples(false);setVisitNote('');
+      setSamplesByTarget({});setEditingSamples(false);setVisitNote('');setPmNote('');
       const stored=loadStoredTourFilters(user.id,next);
       setFilterGrades(stored.grades);setFilterSpecialties(stored.specialties);
       setFilterCategories(stored.categories);setUnvisitedOnly(stored.unvisitedOnly);
@@ -172,7 +173,7 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
         products:Object.entries(samplesByTarget[targetId]).sort(([a],[b])=>a.localeCompare(b))
           .map(([productId,quantity])=>({productId,quantity}))}));
       const note=visitNote.trim();
-      const signature=JSON.stringify([type,visitDate,orderedAreas,targetSamples,note]);
+      const signature=JSON.stringify([type,visitDate,orderedAreas,targetSamples,note,pmNote.trim()]);
       let body:Any;
       if(retryDraft.current?.signature===signature)body=retryDraft.current.body;
       else{
@@ -193,7 +194,7 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
         // Navigating away cancels the watch and must not submit a detached round.
         if(!mounted.current)return;
         body={clientVisitId:crypto.randomUUID(),type,visitDate,targetIds:[...targetIds],
-          areaByTarget:Object.fromEntries(orderedAreas),targetSamples,note,
+          areaByTarget:Object.fromEntries(orderedAreas),targetSamples,note,productManagerNote:pmNote.trim(),
           location:{latitude:position.coords.latitude,longitude:position.coords.longitude,
             accuracy:position.coords.accuracy,capturedAt:new Date(position.timestamp).toISOString()}};
         retryDraft.current={signature,body};
@@ -203,7 +204,7 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
       setLast('تم حفظ الجولة رقم '+result.id+
         (result.duplicate?' (كانت محفوظة مسبقاً)':'')+' مع موقع نهاية الجولة');
       retryDraft.current=null;setTargetIds([]);setSelectedAreaIds([]);setAreaByTarget({});
-      setSamplesByTarget({});setEditingSamples(false);setVisitNote('');setSearch('');setFilterOpen(false);
+      setSamplesByTarget({});setEditingSamples(false);setVisitNote('');setPmNote('');setSearch('');setFilterOpen(false);
       setStep('setup');done();onSaved?.();
     }catch(err:Any){
       if(isGpsError(err))retryDraft.current=null;
@@ -498,12 +499,13 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
           <input type="date" value={visitDate} max={today()}
             onChange={e=>setVisitDate(e.target.value)} required disabled={busy}/>
         </label>
-        <label className="field">ملاحظة الجولة (اختيارية)
+        <label className="field">ملاحظة مدير الفريق (اختيارية)
           <textarea rows={4} maxLength={2000} value={visitNote}
             onChange={e=>setVisitNote(e.target.value)}
             disabled={busy} placeholder="اكتب ملاحظة عن الجولة..."/>
           <small className="muted">تبقى الملاحظة محفوظة مع تفاصيل هذه الجولة ({visitNote.length} / 2000).</small>
         </label>
+        <label className="field">ملاحظة مدير المنتج (اختيارية)<textarea rows={4} maxLength={2000} value={pmNote} onChange={e=>setPmNote(e.target.value)} disabled={busy}/></label>
         <div className="button-group tour-actions">
           <button type="button" className="btn outline" disabled={busy}
             onClick={()=>back('targets')}>رجوع للجهات</button>

@@ -34,6 +34,7 @@ import type {RouteContext} from '../types/session';
 
 
 
+const ProductManagerPage=lazy(()=>import('../features/product-manager/ProductManagerPage').then(module=>({default:module.ProductManagerPage})));
 const Dashboard=lazy(()=>import('../features/dashboard/Dashboard').then(module=>({default:module.Dashboard})));
 const TeamManagerHome=lazy(()=>import('../features/manager/TeamManagerHome').then(module=>({default:module.TeamManagerHome})));
 const RepHome=lazy(()=>import('../features/rep/RepHome').then(module=>({default:module.RepHome})));
@@ -69,6 +70,7 @@ const Companies=lazy(()=>import('../features/companies/Companies').then(module=>
 function PageContent({section}:{section:string}){
   const {user,revision,refresh,navigateTo,onLogout,companyGovernorate='all'}=useOutletContext<RouteContext>();
   const [params]=useSearchParams();
+  if(user.role==='PRODUCT_MANAGER')return <ProductManagerPage key={section} section={section} refresh={revision} done={refresh}/>;
   if(user.role==='SALES_MANAGER')return <SalesManagerPage key={section} section={section==='sales'?'sales':'visits'} refresh={revision} onSaved={refresh}/>;
   const queryArea=params.get('areaId');
   const queryType=params.get('type');

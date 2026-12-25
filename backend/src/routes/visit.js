@@ -66,7 +66,7 @@ function registerVisitRoutes(route){
   });
   route('post','/api/visits',async(req,res)=>{
     requireRole(req.user,['REP']);
-    checkedInput(req.body,['clientVisitId','type','visitDate','targetIds','areaByTarget','products','targetSamples','note','location']);
+    checkedInput(req.body,['clientVisitId','type','visitDate','targetIds','areaByTarget','products','targetSamples','note','productManagerNote','location']);
     const result=await submitVisit(req.user,req.body);
     res.status(result.duplicate?200:201).json(result);
   });

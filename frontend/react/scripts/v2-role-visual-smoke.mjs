@@ -331,13 +331,14 @@ try{
             detailInteractions.push({role,section,viewport:viewportName,action:'cycle fields'});
           }
           if(role==='COMPANY_ADMIN'&&section==='access'){
+            await page.locator('.company-access-roles-table tbody tr').first().waitFor({state:'visible'});
             const staffHeaders=await page.locator('.company-access-table thead th').count();
             const staffEmpty=await page.locator('.company-access-staff .empty').count();
-            if(await page.locator('.company-access-roles-table tbody tr').count()!==4||
+            if(await page.locator('.company-access-roles-table tbody tr').count()!==5||
                await page.locator('.company-access-filters select').count()!==2||
                (staffHeaders!==6&&staffEmpty===0))
               throw Error('Company staff roles table, directory or filters missing');
-            const add=page.locator('.company-access-page .company-page-actions button').first();
+            const add=page.getByRole('button',{name:'+ إضافة موظف',exact:true});
             await add.click();
             const editor=page.locator('dialog[open]:has(.company-v2-user-create)');
             await editor.waitFor({state:'visible'});
@@ -569,6 +570,7 @@ try{
               action:'manager team create / Escape'});
           }
           if(role==='COMPANY_ADMIN'&&section==='teams'){
+            await page.locator('.company-v2-team-table tbody tr').first().waitFor({state:'visible'});
             const headings=(await page.locator('.company-v2-team-table th').allTextContents())
               .map(value=>value.trim());
             const expected=['الفريق','المحافظة','المدير الحالي','المندوبون','تغيير المدير'];

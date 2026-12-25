@@ -2,6 +2,7 @@
 
 const menus:Record<string,Array<[string,string]>>={
   SUPER_ADMIN:[['companies','الشركات']],
+  PRODUCT_MANAGER:[['dashboard','إرسال الملاحظات'],['inbox','ملاحظات المندوبين']],
   SALES_MANAGER:[['visits','زياراتي'],['sales','المبيعات']],
   COMPANY_ADMIN:[['dashboard','الرئيسية'],['governorates','المحافظات'],['teams','الفرق'],['users','المندوبين'],['areas','المناطق'],
     ['doctors','الأطباء'],['pharmacies','الصيدليات'],['hospitals','المشافي'],

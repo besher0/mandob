@@ -91,7 +91,7 @@ async function reviewLeave(user,id,status){
       const leave=await tx.leaveRequest.findFirst({where:{id,companyId:companyId(user)},include:{rep:true}});
       if(!leave||!canReviewLeave(user,leave.rep))throw new HttpError(404,'الطلب غير موجود');
       if(leave.status!=='PENDING'&&user.role!=='COMPANY_ADMIN')throw new HttpError(409,'تمت مراجعة الطلب سابقاً');
-      if(leave.status===status)return {id,status};
+      if(leave.status===status)throw new HttpError(409,'تمت مراجعة الطلب سابقاً');
       if(status==='APPROVED'){
         const conflict=await tx.leaveRequest.findFirst({where:activeOverlap(leave.repId,leave.fromDate,leave.toDate,id),select:{id:true}});
         if(conflict)throw new HttpError(409,'يوجد طلب إجازة متداخل مع هذه الفترة');

@@ -33,6 +33,7 @@ function registerRoutes(app,wrap){
   registerSpecialtyRoutes(route);
   registerTeamRoutes(route);
   registerUserRoutes(route);
+  require('./routes/product-manager').registerProductManagerRoutes(route);
   registerAreaGroupRoutes(route);
   registerManagerRepRoutes(route);
   registerManagerAreaRoutes(route);

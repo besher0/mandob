@@ -110,6 +110,8 @@
   .manager-reports-page .manager-report-review-modal :is(.manager-report-review-summary,.manager-report-main-stats) {
     grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px;
   }
+  .manager-report-review-modal .manager-report-review-summary>div:first-child,
+  .manager-report-review-modal .manager-report-main-stats>div:first-child {grid-column:1/-1}
   .manager-leave-list .manager-leave-card {align-items:flex-start!important;padding:12px!important}
   .manager-leave-card .manager-leave-head {flex-wrap:wrap;gap:8px}
   .manager-leave-card .manager-leave-actions button {flex:1;min-width:0}
@@ -117,4 +119,10 @@
   .company-legacy-shell .company-reports-page .report-export-button {grid-column:1/-1}
   .company-legacy-shell .workspace-tabs {width:100%}
   .workspace-tabs button {padding:7px;font-size:13px}
+}
+
+@media (max-width:420px) {
+  .company-legacy-shell .company-topbar .topbar-actions {gap:6px}
+  .company-legacy-shell .company-topbar .governorate-filter {min-width:0;gap:4px;padding:0 6px}
+  .company-legacy-shell .company-topbar .governorate-filter select {min-width:0;flex:1}
 }

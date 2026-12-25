@@ -1,7 +1,19 @@
 'use strict';
 const {prisma,HttpError,companyId,asDate}=require('./auth');
+const {validId}=require('./route-helpers');
 const {cycleBounds}=require('./doctor-goal-service');
 const {Prisma}=require('@prisma/client');
+
+// Only company administrators may narrow a request by an explicit team.
+// Manager and representative scopes always come from their session.
+async function companyAnalyticsTeam(user,value){
+  if(value===undefined)return null;
+  if(user.role!=='COMPANY_ADMIN')throw new HttpError(403,'اختيار الفريق متاح لمدير الشركة فقط');
+  const id=validId(value);
+  const team=await prisma.team.findFirst({where:{id,companyId:companyId(user)},select:{id:true}});
+  if(!team)throw new HttpError(404,'الفريق غير موجود');
+  return team.id;
+}
 
 // The team-doctor frequency target belongs to the TEAM, not the representative.
 // A tour retains the team of its creator at submission time (Visit.teamIdAtVisit).
@@ -79,7 +91,7 @@ async function* readFrequencyVisitRows(db,scope){
     const page=await db.visitTarget.findMany({
       where:{doctorId:{in:scope.doctorIds},visit:{companyId:scope.companyId,type:'DOCTOR',
         visitDate:{gte:scope.from,lte:scope.to},OR:filters}},
-      select:{id:true,doctorId:true,visit:{select:{repId:true,teamIdAtVisit:true}}},
+      select:{id:true,doctorId:true,visit:{select:{repId:true,teamIdAtVisit:true,visitDate:true}}},
       orderBy:{id:'asc'},take:500,...(cursor?{cursor:{id:cursor},skip:1}:{})
     });
     yield* page;
@@ -98,7 +110,7 @@ async function* readFrequencyVisitCounts(db,scope){
   // Group by BOTH historical team and actual representative, so personal
   // goals continue to include visits before a representative transferred.
   const rows=await db.$queryRaw(Prisma.sql`
-    SELECT t."doctorId",v."teamIdAtVisit",v."repId",COUNT(*)::bigint AS "count"
+    SELECT t."doctorId",v."teamIdAtVisit",v."repId",MAX(v."visitDate") AS "lastVisit",COUNT(*)::bigint AS "count"
     FROM "VisitTarget" t
     JOIN "Visit" v ON v.id=t."visitId"
     WHERE v."companyId"=${company} AND v."type"='DOCTOR'
@@ -115,7 +127,7 @@ async function* readFrequencyVisitCounts(db,scope){
     return;
   }
   for(const row of rows){
-    yield {doctorId:row.doctorId,visit:{repId:row.repId,teamIdAtVisit:row.teamIdAtVisit},
+    yield {doctorId:row.doctorId,visit:{repId:row.repId,teamIdAtVisit:row.teamIdAtVisit,visitDate:row.lastVisit},
       count:Number(row.count)};
   }
 }
@@ -124,6 +136,7 @@ async function getFrequency(user,options={},readCounts=readFrequencyVisitCounts)
   const c=companyId(user);
   if(!['REP','TEAM_MANAGER','COMPANY_ADMIN'].includes(user.role))
     throw new HttpError(403,'ليس لديك صلاحية عرض التقرير');
+  const companyTeamId=await companyAnalyticsTeam(user,options.teamId);
   // Private multi-team read mode for the manager's assigned-teams overview.
   // Public /analytics/frequency still uses the active team only. Never trust
   // an unverified teamId: this path accepts a subset of session-authorized IDs.
@@ -145,6 +158,11 @@ async function getFrequency(user,options={},readCounts=readFrequencyVisitCounts)
   const {start:queryStart,end:queryEnd}=periodWindow(
     start,end,options.period||'cycle',options.onDate);
 
+  const periodInfo={
+    cycleStart:start.toISOString().slice(0,10),cycleEnd:end.toISOString().slice(0,10),
+    periodStart:queryStart.toISOString().slice(0,10),
+    periodEnd:queryEnd.toISOString().slice(0,10),period:options.period||'cycle'
+  };
   const repWhere={companyId:c,role:'REP'};
   if(user.role==='REP'){
     if(user.teamId)repWhere.teamId=user.teamId;
@@ -153,6 +171,10 @@ async function getFrequency(user,options={},readCounts=readFrequencyVisitCounts)
   if(user.role==='TEAM_MANAGER')
     repWhere.teamId=visibleTeamIds?{in:visibleTeamIds}:user.teamId;
   const teamWhere={companyId:c};
+  if(companyTeamId){
+    repWhere.teamId=companyTeamId;
+    teamWhere.id=companyTeamId;
+  }
   if(user.role==='TEAM_MANAGER')
     teamWhere.id=visibleTeamIds?{in:visibleTeamIds}:user.teamId;
   if(user.role==='REP')teamWhere.id=user.teamId||'__NO_TEAM__';
@@ -206,23 +228,23 @@ async function getFrequency(user,options={},readCounts=readFrequencyVisitCounts)
   const individualGoals=goals.filter(g=>g.scope==='REP');
   const individualRepIds=[...new Set(individualGoals.map(g=>g.ownerId))];
   // Solo tours have NULL teamIdAtVisit; expose only the owner's solo history.
-  const soloIds=user.role==='COMPANY_ADMIN'?ids:
+  const soloIds=user.role==='COMPANY_ADMIN'&&!companyTeamId?ids:
     user.role==='REP'&&!user.teamId?[user.id]:[];
   const visitScope={companyId:c,teamIds,soloIds,individualRepIds,from:queryStart,to:queryEnd};
-  if(!frequencyVisitFilters(visitScope).length)return {
-    items:[],completed:0,total:0,personalItems:[],personalCompleted:0,personalTotal:0
+  if(!frequencyVisitFilters(visitScope).length||!doctors.length)return {
+    ...periodInfo,items:[],completed:0,total:0,personalItems:[],personalCompleted:0,personalTotal:0
   };
 
   // Keep the existing directory and goal limits and historical visibility.
   if(doctors.length>5000)throw new HttpError(413,'عدد الأطباء كبير جداً؛ أضف فلترة');
-  if(!doctors.length)return {
-    items:[],completed:0,total:0,personalItems:[],personalCompleted:0,personalTotal:0
-  };
-  const counts=new Map(),personalCounts=new Map();
+  const counts=new Map(),personalCounts=new Map(),lastVisits=new Map();
   for await(const row of readCounts(prisma,{...visitScope,doctorIds:doctors.map(d=>d.id)})){
     const quantity=row.count??1;
     const key=visitGroupKey(row.visit);
+    if(companyTeamId&&row.visit.teamIdAtVisit!==companyTeamId)continue;
     const teamDoctor=key+':'+row.doctorId;
+    const date=row.visit.visitDate;
+    if(date&&(!lastVisits.has(teamDoctor)||date>lastVisits.get(teamDoctor)))lastVisits.set(teamDoctor,date);
     counts.set(teamDoctor,(counts.get(teamDoctor)||0)+quantity);
     const personalDoctor=row.visit.repId+':'+row.doctorId;
     personalCounts.set(personalDoctor,(personalCounts.get(personalDoctor)||0)+quantity);
@@ -256,6 +278,7 @@ async function getFrequency(user,options={},readCounts=readFrequencyVisitCounts)
       items.push({id:d.id,teamId:group.teamId,teamName:group.teamName,
         representatives:group.representatives,name:d.name,specialty:d.specialty,
         area:[...new Set([d.area.name,...d.doctorAreas.map(link=>link.area.name)])].join('، '),
+        lastVisit:lastVisits.get(group.key+':'+d.id)?.toISOString().slice(0,10)||null,
         grade:d.grade,done,target,goalSource:assigned?'EXPLICIT':'GRADE',
         coverage:Math.min(100,Math.round(done/target*100))});
       if(items.length>25000)throw new HttpError(413,'عدد عناصر التقرير كبير جداً');
@@ -280,9 +303,7 @@ async function getFrequency(user,options={},readCounts=readFrequencyVisitCounts)
   return {items,completed:items.filter(r=>r.done>=r.target).length,total:items.length,
     personalItems,personalCompleted:personalItems.filter(r=>r.done>=r.target).length,
     personalTotal:personalItems.length,
-    cycleStart:start.toISOString().slice(0,10),cycleEnd:end.toISOString().slice(0,10),
-    periodStart:queryStart.toISOString().slice(0,10),
-    periodEnd:queryEnd.toISOString().slice(0,10),period:options.period||'cycle'};
+    ...periodInfo};
 }
-module.exports={getFrequency,periodWindow,frequencyGroups,aggregateVisitsByTeam,visitGroupKey,
+module.exports={companyAnalyticsTeam,getFrequency,periodWindow,frequencyGroups,aggregateVisitsByTeam,visitGroupKey,
   readFrequencyVisitRows,readFrequencyVisitCounts};

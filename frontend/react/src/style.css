@@ -913,8 +913,8 @@
   padding:14px 10px;border-bottom:1px solid var(--line);text-align:right;font-size:13px
 }
 :is(.manager-legacy-shell,.company-manager-parity) th{color:var(--muted);font-size:11px;background:transparent}
-.manager-legacy-shell .rep{display:flex;align-items:center;gap:10px}
-.manager-legacy-shell .rep .avatar{
+:is(.manager-legacy-shell,.company-manager-parity) .rep{display:flex;align-items:center;gap:10px}
+:is(.manager-legacy-shell,.company-manager-parity) .rep .avatar{
   width:36px;height:36px;border-radius:12px;font-size:12px;background:#edf1fa;color:#192f6a;
   display:grid;place-items:center;font-weight:900
 }
@@ -954,12 +954,12 @@
   border:1px solid var(--line);background:#fff;border-radius:14px;padding:11px 14px;
   color:var(--text);min-height:auto
 }
-.manager-legacy-shell .stats-row{
+:is(.manager-legacy-shell,.company-manager-parity) .stats-row{
   display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px
 }
-.manager-legacy-shell .small-stat{padding:17px}
-.manager-legacy-shell .small-stat span{font-size:12px;color:var(--muted)}
-.manager-legacy-shell .small-stat strong{display:block;font-size:24px;margin-top:7px}
+:is(.manager-legacy-shell,.company-manager-parity) .small-stat{padding:17px}
+:is(.manager-legacy-shell,.company-manager-parity) .small-stat span{font-size:12px;color:var(--muted)}
+:is(.manager-legacy-shell,.company-manager-parity) .small-stat strong{display:block;font-size:24px;margin-top:7px}
 :is(.manager-legacy-shell,.company-manager-parity) .table-card{margin-top:18px;padding:20px;overflow:auto}
 .manager-legacy-shell .entity-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 .manager-legacy-shell .entity{padding:17px}
@@ -972,11 +972,11 @@
 .manager-legacy-shell .meta{background:#f7faf9;padding:10px;border-radius:12px}
 .manager-legacy-shell .meta span{display:block;color:var(--muted);font-size:10px}
 .manager-legacy-shell .meta b{display:block;margin-top:4px;font-size:12px}
-.manager-legacy-shell .analytics-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
-.manager-legacy-shell .product-row{
+:is(.manager-legacy-shell,.company-manager-parity) .analytics-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+:is(.manager-legacy-shell,.company-manager-parity) .product-row{
   display:grid;grid-template-columns:180px 1fr 55px;gap:12px;align-items:center;margin:13px 0
 }
-.manager-legacy-shell .product-row .progress{width:100%}
+:is(.manager-legacy-shell,.company-manager-parity) .product-row .progress{width:100%}
 .manager-legacy-shell .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .manager-legacy-shell .notice{
   padding:14px;border-radius:14px;background:#edf1fa;color:#192e69;font-size:13px;
@@ -984,31 +984,31 @@
 }
 .manager-legacy-shell .notice.error{background:#fff0f2;color:#a43d49}
 :is(.manager-legacy-shell,.company-manager-parity) .empty{padding:50px;text-align:center;color:var(--muted)}
-.manager-legacy-shell .request-list{display:flex;flex-direction:column;gap:12px}
-.manager-legacy-shell .request{
+:is(.manager-legacy-shell,.company-manager-parity) .request-list{display:flex;flex-direction:column;gap:12px}
+:is(.manager-legacy-shell,.company-manager-parity) .request{
   display:flex;gap:11px;align-items:center;padding:12px;border-radius:15px;background:#f8faf9
 }
-.manager-legacy-shell .request-actions{margin-right:auto;display:flex;gap:6px}
-.manager-legacy-shell .approve,.manager-legacy-shell .reject{
+:is(.manager-legacy-shell,.company-manager-parity) .request-actions{margin-right:auto;display:flex;gap:6px}
+:is(.manager-legacy-shell,.company-manager-parity) .approve,:is(.manager-legacy-shell,.company-manager-parity) .reject{
   border:0;border-radius:9px;padding:7px 9px;cursor:pointer
 }
-.manager-legacy-shell .approve{background:#edf1fa;color:#1a3170}
-.manager-legacy-shell .reject{background:#fff0f1;color:#b73d49}
-.manager-legacy-shell .modal-backdrop{
+:is(.manager-legacy-shell,.company-manager-parity) .approve{background:#edf1fa;color:#1a3170}
+:is(.manager-legacy-shell,.company-manager-parity) .reject{background:#fff0f1;color:#b73d49}
+:is(.manager-legacy-shell,.company-manager-parity) .modal-backdrop{
   display:none;position:fixed;inset:0;background:rgba(15,45,36,.42);backdrop-filter:blur(5px);
   z-index:200;padding:24px;align-items:center;justify-content:center
 }
-.manager-legacy-shell .modal-backdrop.show{display:flex}
-.manager-legacy-shell .modal{
+:is(.manager-legacy-shell,.company-manager-parity) .modal-backdrop.show{display:flex}
+:is(.manager-legacy-shell,.company-manager-parity) .modal{
   width:min(720px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:24px;
   padding:22px;box-shadow:0 30px 80px rgba(15,45,36,.25)
 }
-.manager-legacy-shell .modal-head{
+:is(.manager-legacy-shell,.company-manager-parity) .modal-head{
   display:flex;justify-content:space-between;align-items:center;margin-bottom:18px
 }
-.manager-legacy-shell .modal-head h3{margin:0}
-.manager-legacy-shell .modal-head p{margin:5px 0 0;color:var(--muted);font-size:12px}
-.manager-legacy-shell .close-btn{
+:is(.manager-legacy-shell,.company-manager-parity) .modal-head h3{margin:0}
+:is(.manager-legacy-shell,.company-manager-parity) .modal-head p{margin:5px 0 0;color:var(--muted);font-size:12px}
+:is(.manager-legacy-shell,.company-manager-parity) .close-btn{
   border:0;background:#edf1fa;color:var(--p);width:38px;height:38px;border-radius:12px;cursor:pointer
 }
 :is(.manager-legacy-shell,.company-manager-parity) .coverage-cell{min-width:150px}
@@ -1097,10 +1097,10 @@
   .manager-legacy-shell .sidebar{display:none}
   .manager-legacy-shell .topbar{padding:0 16px}
   .manager-legacy-shell .content{padding:16px 14px 28px}
-  .manager-legacy-shell .analytics-grid,
+  :is(.manager-legacy-shell,.company-manager-parity) .analytics-grid,
   .manager-legacy-shell .settings-grid{grid-template-columns:1fr}
   .manager-legacy-shell .entity-grid{grid-template-columns:1fr}
-  .manager-legacy-shell .stats-row{grid-template-columns:repeat(2,1fr)}
+  :is(.manager-legacy-shell,.company-manager-parity) .stats-row{grid-template-columns:repeat(2,1fr)}
   .manager-legacy-shell .mobile-nav{
     display:grid;grid-template-columns:repeat(4,1fr);position:fixed;bottom:0;left:0;right:0;
     background:#fff;border-top:1px solid var(--line);z-index:30;padding:8px 4px
@@ -1120,8 +1120,8 @@
 @media(max-width:560px){
   .manager-legacy-shell .topbar h1{font-size:18px}
   .manager-legacy-shell .topbar p{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .manager-legacy-shell .stats-row{grid-template-columns:1fr 1fr}
-  .manager-legacy-shell .product-row{grid-template-columns:110px 1fr 45px}
+  :is(.manager-legacy-shell,.company-manager-parity) .stats-row{grid-template-columns:1fr 1fr}
+  :is(.manager-legacy-shell,.company-manager-parity) .product-row{grid-template-columns:110px 1fr 45px}
   .manager-area-detail-stats,.manager-report-stats{grid-template-columns:1fr 1fr!important}
   .manager-detail-meta{grid-template-columns:1fr}
 }
@@ -2694,19 +2694,19 @@
 }
 
 /* Manager period filter and richer leave controls after legacy restoration. */
-.manager-legacy-shell .manager-analytics-period-toolbar{
+:is(.manager-legacy-shell,.company-manager-parity) .manager-analytics-period-toolbar{
   display:flex;align-items:end;gap:14px;flex-wrap:wrap;
   padding:14px 17px;margin:0 0 15px;border:1px solid #dbe3f4;
   border-radius:16px;background:#f7f9fd
 }
-.manager-legacy-shell .manager-analytics-period-toolbar .field{min-width:190px;max-width:260px;margin:0}
-.manager-legacy-shell .manager-analytics-period-toolbar .muted{line-height:1.7}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-analytics-period-toolbar .field{min-width:190px;max-width:260px;margin:0}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-analytics-period-toolbar .muted{line-height:1.7}
 .manager-legacy-shell .manager-leave-toolbar{align-items:end}
 .manager-legacy-shell .manager-leave-toolbar .manager-date-field{min-width:135px}
 @media(max-width:560px){
-  .manager-legacy-shell .manager-analytics-period-toolbar{display:grid;grid-template-columns:1fr;
+  :is(.manager-legacy-shell,.company-manager-parity) .manager-analytics-period-toolbar{display:grid;grid-template-columns:1fr;
     align-items:stretch}
-  .manager-legacy-shell .manager-analytics-period-toolbar .field{max-width:none}
+  :is(.manager-legacy-shell,.company-manager-parity) .manager-analytics-period-toolbar .field{max-width:none}
   .manager-legacy-shell .manager-leave-toolbar .manager-date-field{width:100%}
 }
 
@@ -2780,19 +2780,6 @@
  overflow-x:auto;scrollbar-width:thin;overscroll-behavior-x:contain}
  .manager-legacy-shell .manager-settings-quick-nav .btn{flex:0 0 auto}}
 
-/* Report catalog: v2-like search and date selection without altering stored snapshots. */
-.manager-legacy-shell .manager-reports-filter-toolbar{display:flex;gap:10px;
- flex-wrap:wrap;align-items:end;margin-bottom:15px}
-.manager-legacy-shell .manager-reports-filter-toolbar .manager-toolbar{flex:2 1 220px;margin:0}
-.manager-legacy-shell .manager-reports-filter-toolbar .manager-date-field{min-width:135px}
-.manager-legacy-shell .manager-reports-filter-toolbar [role="status"]{margin-inline-start:auto}
-@media(max-width:560px){.manager-legacy-shell .manager-reports-filter-toolbar{display:grid;
- grid-template-columns:repeat(2,minmax(0,1fr))}
- .manager-legacy-shell .manager-reports-filter-toolbar .manager-toolbar{grid-column:1/-1}
- .manager-legacy-shell .manager-reports-filter-toolbar .manager-date-field{min-width:0}
- .manager-legacy-shell .manager-reports-filter-toolbar .manager-date-field .select{max-width:100%;width:100%}
- .manager-legacy-shell .manager-reports-filter-toolbar [role="status"]{grid-column:1/-1}}
-
 /* V2 parity: specialty visibility and ordering controls for the doctor catalog. */
 :is(.manager-legacy-shell,.company-manager-parity) .manager-specialty-chooser{border:1px solid #dbe3f4;
  border-radius:14px;padding:12px 16px;margin:14px 0;background:#fff}
@@ -2853,24 +2840,24 @@
 }
 
 /* Report review: one scroll container, including the complete tour list. */
-.manager-legacy-shell .modal-backdrop.manager-report-review-backdrop{
+:is(.manager-legacy-shell,.company-manager-parity) .modal-backdrop.manager-report-review-backdrop{
   align-items:center;padding:12px;overflow:hidden
 }
-.manager-legacy-shell .manager-inline-modal .manager-report-review-modal{
+:is(.manager-legacy-shell,.company-manager-parity) .manager-inline-modal .manager-report-review-modal{
   display:block;box-sizing:border-box;min-height:0;
   max-width:min(1040px,100%);max-height:calc(100vh - 24px);
   max-height:calc(100dvh - 24px);overflow-x:hidden;overflow-y:auto;
   overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch
 }
-.manager-legacy-shell .manager-report-review-modal .manager-report-review-section{
+:is(.manager-legacy-shell,.company-manager-parity) .manager-report-review-modal .manager-report-review-section{
   overflow:visible;min-height:0
 }
-.manager-legacy-shell .manager-report-review-modal .manager-report-review-actions{
+:is(.manager-legacy-shell,.company-manager-parity) .manager-report-review-modal .manager-report-review-actions{
   position:static
 }
 @media(max-width:560px){
-  .manager-legacy-shell .modal-backdrop.manager-report-review-backdrop{padding:6px}
-  .manager-legacy-shell .manager-inline-modal .manager-report-review-modal{
+  :is(.manager-legacy-shell,.company-manager-parity) .modal-backdrop.manager-report-review-backdrop{padding:6px}
+  :is(.manager-legacy-shell,.company-manager-parity) .manager-inline-modal .manager-report-review-modal{
     max-height:calc(100vh - 12px);max-height:calc(100dvh - 12px)
   }
   .manager-report-review-modal .manager-report-targets{

@@ -1,3 +1,4 @@
+import {ThemeIcon} from '../../ManagerDashboardThemeIcon';
 import React,{useState} from 'react';
 import {Notice,Empty} from '../../components/FormPrimitives';
 import type {Any} from '../../lib/legacyTypes';
@@ -71,8 +72,6 @@ function CompanyCyclePage({refresh,done}:Any){
         <button type="button" className="btn secondary" disabled={!cycleHistory.hasMore}
           onClick={()=>setCycleOffset(n=>n+20)}>الأقدم</button>
       </div>}
-      <p className="company-parity-hint">السايكلات السابقة من السجل الحقيقي، والدورة الحالية
-        من إعدادات الشركة عند عدم تسجيلها بعد في السجل. لا يتم إنشاء دورات افتراضية.</p>
     </section>
     {data&&<details id="company-cycle-editor" className="company-v2-cycle-editor">
       <summary>إعداد السايكل</summary>
@@ -83,7 +82,7 @@ function CompanyCyclePage({refresh,done}:Any){
       <a href="#company-cycle-working-days">أيام العمل</a>
     </nav>}
     {data&&<form id={formId} className="settings-layout" onSubmit={submit}>
-      <section className="settings-card" id="company-cycle-period"><div className="settings-card-heading"><div className="settings-icon">↻</div>
+      <section className="settings-card" id="company-cycle-period"><div className="settings-card-heading"><div className="settings-icon"><ThemeIcon name="cycles" size={21}/></div>
         <div><h3>دورة العمل</h3><p>تحديد فترة السايكل الحالية للشركة</p></div></div>
         <div className="settings-fields two-columns">
           <label className="settings-field"><span>بداية السايكل</span>
@@ -92,7 +91,7 @@ function CompanyCyclePage({refresh,done}:Any){
             <input name="cycleEnd" type="date" defaultValue={data.cycleEnd?.slice(0,10)||''}/></label>
         </div>
       </section>
-      <section className="settings-card" id="company-cycle-frequency"><div className="settings-card-heading"><div className="settings-icon">◎</div>
+      <section className="settings-card" id="company-cycle-frequency"><div className="settings-card-heading"><div className="settings-icon"><ThemeIcon name="target" size={21}/></div>
         <div><h3>تكرار الزيارات</h3><p>عدد الزيارات المطلوبة لكل تصنيف طبيب خلال السايكل</p></div></div>
         <div className="frequency-settings">{['A','B','C'].map(grade=>
           <div className="frequency-item" key={grade}><div className={'frequency-grade grade-'+grade.toLowerCase()}>{grade}</div>
@@ -122,7 +121,7 @@ function CompanyCyclePage({refresh,done}:Any){
       </section>
 
       <section className="settings-card"><div className="settings-card-heading">
-        <div className="settings-icon">☷</div>
+        <div className="settings-icon"><ThemeIcon name="leaves" size={21}/></div>
         <div><h3>أيام العمل</h3><p>تحديد الأيام المعتمدة لحساب أهداف العمل</p></div></div>
         <div className="company-working-days" id="company-cycle-working-days"><span>أيام العمل المعتمدة</span><div>
           {[

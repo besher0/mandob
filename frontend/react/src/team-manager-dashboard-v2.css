@@ -159,17 +159,17 @@
 .manager-legacy-shell .manager-v2-team-card progress{display:block;width:100%;accent-color:#0F245F;height:9px}
 .manager-legacy-shell .manager-v2-team-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
 .manager-legacy-shell .manager-v2-team-actions>.btn{min-height:38px}
-.manager-legacy-shell .manager-v2-team-detail-page>.btn{justify-self:start}
-.manager-legacy-shell .manager-v2-team-detail-identity{margin:24px 0}
-.manager-legacy-shell .manager-v2-team-detail-identity h2{font-size:26px;margin:0 0 6px}
-.manager-legacy-shell .manager-v2-team-detail-identity p{margin:0;color:#5d6887}
-.manager-legacy-shell .manager-v2-team-detail-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.manager-legacy-shell .manager-v2-team-detail-kpis .card{display:grid;gap:7px}
-.manager-legacy-shell .manager-v2-team-detail-kpis strong{font-size:25px}
-.manager-legacy-shell .manager-v2-team-detail-kpis span{font-size:12px;color:#5d6887}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-page>.btn{justify-self:start}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-identity{margin:24px 0}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-identity h2{font-size:26px;margin:0 0 6px}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-identity p{margin:0;color:#5d6887}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-kpis .card{display:grid;gap:7px}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-kpis strong{font-size:25px}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-kpis span{font-size:12px;color:#5d6887}
 .manager-legacy-shell .manager-v2-team-cycle-panel{margin:10px 0 0}
-.manager-legacy-shell .manager-v2-team-detail-heading{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
-.manager-legacy-shell .manager-v2-team-detail-heading h3{font-size:18px;margin:0}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-heading{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-heading h3{font-size:18px;margin:0}
 .manager-legacy-shell .manager-v2-team-progress-filters{
   display:flex;flex-wrap:wrap;gap:6px;padding:6px;border:1px solid #dbe3f4;
   border-radius:18px;background:#fff;margin:18px 0 12px;
@@ -186,7 +186,7 @@
 @media(max-width:1250px){.manager-legacy-shell .manager-v2-team-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){
   .manager-legacy-shell .manager-v2-team-card-grid{grid-template-columns:1fr}
-  .manager-legacy-shell .manager-v2-team-detail-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  :is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
   .manager-legacy-shell .manager-v2-team-progress-filters button{flex-basis:40%}
 }
 
@@ -538,38 +538,38 @@
 }
 
 /* Shared V2 team-cycle panel replaces the mismatched handcrafted progress table. */
-.manager-legacy-shell .manager-v2-team-detail-page {
+:is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-page {
   display:grid;grid-template-columns:minmax(0,1fr);gap:18px;
   width:100%;max-width:100%;min-width:0;padding-block:12px 32px;
   --p:#0F245F;--line:#dbe3f4;--brand-soft:#edf1fa;--brand-ink:#282d3a;
 }
-.manager-legacy-shell .manager-v2-team-detail-page > * {min-width:0;max-width:100%}
-.manager-legacy-shell .manager-v2-team-detail-page .manager-v2-team-back {
+:is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-page > * {min-width:0;max-width:100%}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-page .manager-v2-team-back {
   justify-self:start;min-height:42px;display:inline-flex;align-items:center;
 }
-.manager-legacy-shell .manager-v2-team-detail-page .manager-v2-team-detail-identity {
+:is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-page .manager-v2-team-detail-identity {
   margin:12px 0 3px;min-width:0;
 }
-.manager-legacy-shell .manager-v2-team-detail-page .manager-v2-team-detail-identity h2 {
+:is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-page .manager-v2-team-detail-identity h2 {
   font-size:26px;margin:0 0 7px;color:#272c3b;overflow-wrap:anywhere;
 }
-.manager-legacy-shell .manager-v2-team-detail-page .manager-v2-team-detail-identity p {
+:is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-page .manager-v2-team-detail-identity p {
   margin:0;color:#636e8e;font-size:13px;
 }
-.manager-legacy-shell .manager-v2-team-detail-page .manager-v2-team-cycle-panel {
+:is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-page .manager-v2-team-cycle-panel {
   min-width:0;max-width:100%;
 }
-.manager-legacy-shell .manager-v2-team-detail-page .manager-v2-team-cycle-panel .tableCard {
+:is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-page .manager-v2-team-cycle-panel .tableCard {
   max-width:100%;min-width:0;overflow:auto;border:1px solid #edf1fa;
   background:white;border-radius:22px;
 }
-.manager-legacy-shell .manager-v2-team-detail-page .manager-v2-team-cycle-panel .table {
+:is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-page .manager-v2-team-cycle-panel .table {
   min-width:860px;width:100%;border-collapse:separate;border-spacing:0 7px;
 }
-.manager-legacy-shell .manager-v2-team-detail-page .manager-v2-team-cycle-panel .specialtyFilters {
+:is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-page .manager-v2-team-cycle-panel .specialtyFilters {
   background:white;border-radius:18px;min-width:0;
 }
-.manager-legacy-shell .manager-v2-team-detail-page .manager-v2-team-cycle-panel .specialtyChoices {
+:is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-page .manager-v2-team-cycle-panel .specialtyChoices {
   grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));
 }
 .manager-legacy-shell .manager-v2-team-card-grid article {
@@ -579,8 +579,8 @@
   justify-content:flex-start;align-items:center;
 }
 @media(max-width:700px){
-  .manager-legacy-shell .manager-v2-team-detail-page .manager-v2-team-detail-identity h2{font-size:22px}
-  .manager-legacy-shell .manager-v2-team-detail-page .manager-v2-team-cycle-panel .progressFilters{gap:6px}
+  :is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-page .manager-v2-team-detail-identity h2{font-size:22px}
+  :is(.manager-legacy-shell,.company-manager-parity) .manager-v2-team-detail-page .manager-v2-team-cycle-panel .progressFilters{gap:6px}
 }
 
 /* V2 'teams' page shows standalone cards on the page background. The old

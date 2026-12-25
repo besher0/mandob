@@ -1,3 +1,4 @@
+import '../manager/manager-workspace.css';
 import {lazy,useState} from 'react';
 import {Navigate} from 'react-router-dom';
 import {Empty} from '../../components/FormPrimitives';
@@ -25,14 +26,18 @@ const CompanySamplesPage=lazy(()=>import('./CompanySamplesPage').then(module=>({
 const CompanySettingsPage=lazy(()=>import('./CompanySettingsPage').then(module=>({default:module.CompanySettingsPage})));
 const CompanyAccessPage=lazy(()=>import('./CompanyAccessPage').then(module=>({default:module.CompanyAccessPage})));
 
+const ManagerAnalytics=lazy(()=>import('../manager/ManagerAnalyticsPage').then(module=>({default:module.LegacyManagerAnalyticsPage})));
 const ManagerVisits=lazy(()=>import('../manager/ManagerVisitsPage').then(module=>({default:module.LegacyManagerVisitsPage})));
 const ManagerLeaves=lazy(()=>import('../manager/ManagerLeavesPage').then(module=>({default:module.LegacyManagerLeavesPage})));
 const ManagerReports=lazy(()=>import('../manager/ManagerReportsPage').then(module=>({default:module.LegacyManagerReportsPage})));
 
 function CompanyReportWorkspace({refresh,user,governorate}:{refresh:number;user:SectionRouteProps['user'];governorate?:string}){
   const [tab,setTab]=useState('submitted');
-  return <><div className="toolbar"><button type="button" className={'btn '+(tab==='submitted'?'':'secondary')} onClick={()=>setTab('submitted')}>تقارير المندوبين</button><button type="button" className={'btn '+(tab==='summary'?'':'secondary')} onClick={()=>setTab('summary')}>تقارير الأداء والتغطية</button></div>
-  {tab==='submitted'?<div className="company-manager-parity"><ManagerReports key={governorate||'all'} refresh={refresh} user={user} governorate={governorate}/></div>:<CompanyReportsPage refresh={refresh} user={user}/>}</>;
+  return <><div className="workspace-tabs" role="group" aria-label="نوع التقرير">
+    <button type="button" aria-pressed={tab==='submitted'} onClick={()=>setTab('submitted')}>تقارير المندوبين</button>
+    <button type="button" aria-pressed={tab==='summary'} onClick={()=>setTab('summary')}>تقارير الأداء والتغطية</button>
+  </div>
+  {tab==='submitted'?<div className="company-manager-parity"><ManagerReports key={governorate||'all'} refresh={refresh} user={user} governorate={governorate}/></div>:<CompanyReportsPage key={governorate} refresh={refresh} initialGovernorate={governorate} user={user}/>}</>;
 }
 
 function CompanyAdminRoute({section,revision,refresh,user,navigateTo,governorate}:SectionRouteProps&{governorate?:string}){
@@ -43,7 +48,9 @@ function CompanyAdminRoute({section,revision,refresh,user,navigateTo,governorate
       governorate={governorate} navigate={navigateTo}/>;
     case 'teams':case 'users':return <CompanyTeamsPage key={section} mode={section} refresh={revision} done={refresh}
       user={user} governorate={governorate}/>;
-    case 'coverage':return <CompanyCoveragePage refresh={revision} done={refresh} user={user} governorate={governorate}/>;
+    case 'coverage':case 'area-coverage':return <Navigate to={routePath(user.role,'areas')} replace/>;
+    case 'frequency':return <div className="company-manager-parity"><ManagerAnalytics refresh={revision} user={user}/></div>;
+    case 'areas':return <CompanyCoveragePage refresh={revision} done={refresh} user={user} governorate={governorate}/>;
     case 'sales':return <CompanySalesPage refresh={revision} onSaved={refresh}/>;
     case 'data':return <Navigate to={routePath(user.role,'doctors')} replace/>;
     case 'doctors':case 'pharmacies':case 'hospitals':

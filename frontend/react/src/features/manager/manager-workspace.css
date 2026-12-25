@@ -1,0 +1,128 @@
+.company-manager-parity {
+  --p:var(--idm-primary);--text:var(--idm-ink);--muted:var(--idm-muted);
+  --line:var(--idm-border);--detail-line:var(--idm-border);--detail-muted:var(--idm-muted);
+  min-width:0;
+}
+.company-legacy-shell .workspace-tabs {
+  display:flex;gap:4px;padding:5px;background:var(--idm-primary-soft);
+  width:fit-content;max-width:100%;border-radius:15px;margin-bottom:16px;
+}
+.workspace-tabs button {
+  flex:1 1 auto;min-height:40px;padding:8px 16px;border:0;border-radius:11px;
+  font:inherit;font-size:14px;font-weight:700;color:var(--idm-muted);background:none;cursor:pointer;
+}
+.workspace-tabs button[aria-pressed=true] {
+  background:#fff;color:var(--idm-primary);box-shadow:0 2px 6px #14285214;
+}
+.company-legacy-shell .company-coverage-team-filter {
+  display:grid;gap:6px;max-width:320px;margin:0 0 18px;font-weight:700;
+}
+.company-legacy-shell .company-cycle-link {
+  display:inline-flex;align-items:center;white-space:nowrap;font-size:13px;min-height:34px;padding:4px 0;
+  color:var(--idm-primary);text-decoration:underline;text-underline-offset:4px;
+}
+.manager-legacy-page:is(.manager-reports-page,.analytics-workspace),
+.manager-legacy-page:has(.manager-leave-toolbar) {
+  grid-template-columns:minmax(0,1fr);min-width:0;
+}
+.manager-legacy-page .manager-filter-grid,
+.company-legacy-shell .company-reports-page .report-filters {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));
+  gap:14px;align-items:end;min-width:0;padding:16px;margin:0;
+  background:white;border:1px solid var(--idm-border);border-radius:16px;
+}
+.manager-legacy-page .manager-filter-grid label,
+.company-legacy-shell .report-filters .report-filter-field,
+.company-legacy-shell .report-filters .report-filter-field>span {
+  display:grid;min-width:0;gap:7px;font-size:13px;font-weight:600;margin:0;color:var(--idm-muted);
+}
+.manager-legacy-page .manager-filter-grid :is(input,select),
+.company-legacy-shell .company-coverage-team-filter select,
+.company-legacy-shell .report-filters .report-filter-field select,
+.analytics-workspace .manager-analytics-period-toolbar select {
+  display:block;width:100%;min-width:0;max-width:100%;height:43px;box-sizing:border-box;
+  padding:6px 10px;border:1px solid var(--idm-border);border-radius:10px;
+  color:var(--idm-ink);background:#fff;font:inherit;font-size:14px;
+}
+.manager-legacy-page .manager-filter-grid .btn {height:43px;width:100%}
+.manager-reports-page .report-export-row {
+  display:flex;align-items:baseline;gap:12px;justify-content:space-between;flex-wrap:wrap;
+  color:var(--idm-muted);font-size:14px;
+}
+.report-export-row details {min-width:0;max-width:100%}
+.report-export-row details[open] {flex:1 1 560px}
+.report-export-row summary {
+  color:var(--idm-primary);font-weight:700;cursor:pointer;padding:9px 14px;
+  background:var(--idm-primary-soft);border-radius:10px;
+}
+.report-export-row details[open] summary {margin-bottom:8px}
+.manager-reports-page .manager-report-table {margin:0;min-width:0;padding:8px 14px}
+.manager-report-table .rep small {display:block;color:var(--idm-muted);margin-top:5px}
+.manager-reports-page .manager-report-review-backdrop {z-index:1500}
+.manager-reports-page .manager-report-review-backdrop .manager-report-review-modal {
+  display:block;max-width:min(1040px,100%);overflow:auto;
+}
+.manager-reports-page .manager-report-review-modal .modal-head {
+  position:sticky;top:0;z-index:1;background:#fff;padding:16px;margin:0;
+}
+.manager-report-review-modal .manager-report-review-actions {padding-bottom:18px}
+.manager-report-review-modal .manager-report-tour {overflow-wrap:anywhere}
+.manager-legacy-page .manager-leave-card .avatar {
+  flex:0 0 44px;height:44px;display:grid;place-items:center;border-radius:14px;
+  background:var(--idm-primary-soft);color:var(--idm-primary);font-size:14px;font-weight:bold;
+}
+.manager-leave-card .manager-leave-body {overflow-wrap:anywhere}
+.manager-leave-head .badge {white-space:nowrap}
+.manager-leave-card .manager-leave-actions {margin-inline-start:0;gap:10px}
+.manager-leave-card .manager-leave-actions button {min-width:90px;min-height:40px;font-weight:700}
+.manager-leave-card .manager-leave-actions button:disabled {opacity:.48;cursor:default}
+.manager-leave-card .rep-legacy-attachment-link {display:inline-block;margin-block:8px;max-width:100%}
+.analytics-workspace .manager-analytics-period-toolbar {flex-wrap:wrap;align-items:end}
+.analytics-workspace .manager-analytics-period-toolbar small {flex-basis:100%}
+.analytics-workspace .manager-analytics-card .product-row {
+  grid-template-columns:minmax(0,1fr) minmax(70px,1fr) 48px;overflow-wrap:anywhere;
+}
+.analytics-workspace .manager-analytics-card .promotion-row {grid-template-columns:1fr auto}
+.company-legacy-shell .company-reports-page .reports-list {margin-top:16px}
+.company-legacy-shell .company-reports-page .report-card {
+  grid-template-columns:42px minmax(0,1fr) auto;gap:12px;
+}
+.company-legacy-shell .report-card .report-card-content strong {font-size:15px}
+.company-legacy-shell .report-card :is(.report-card-content p,.report-card-meta,.report-export-button) {font-size:13px}
+@media (max-width:760px) {
+  .manager-legacy-page .manager-filter-grid {grid-template-columns:repeat(2,minmax(0,1fr));padding:12px;gap:10px}
+  .manager-filter-grid :is(.filter-search,.btn) {grid-column:1/-1}
+  .manager-legacy-page .manager-filter-grid label:has(input[type=date]) {font-size:12px}
+  .manager-legacy-page .manager-filter-grid input[type=date] {padding:4px;font-size:13px}
+  .manager-reports-page .manager-report-table {padding:0;background:transparent;border:0;box-shadow:none}
+  .manager-reports-page .manager-report-table table {min-width:0;display:block}
+  .manager-report-table thead {position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+  .manager-report-table tbody {display:grid;gap:12px}
+  .manager-report-table tr {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;
+    border:1px solid var(--idm-border);border-radius:16px;padding:12px;background:white;
+  }
+  .manager-reports-page .manager-report-table tbody td {
+    display:block;min-width:0;padding:7px 4px;border:0;font-size:13px;overflow-wrap:anywhere;
+  }
+  .manager-report-table td:is(:first-child,:last-child) {grid-column:1/-1}
+  .manager-report-table td:last-child .btn {width:100%;min-height:42px}
+  .manager-reports-page .manager-report-review-modal :is(.manager-report-review-summary,.manager-report-main-stats) {
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px;
+  }
+  .manager-report-review-modal .manager-report-review-summary>div:first-child,
+  .manager-report-review-modal .manager-report-main-stats>div:first-child {grid-column:1/-1}
+  .manager-leave-list .manager-leave-card {align-items:flex-start!important;padding:12px!important}
+  .manager-leave-card .manager-leave-head {flex-wrap:wrap;gap:8px}
+  .manager-leave-card .manager-leave-actions button {flex:1;min-width:0}
+  .company-legacy-shell .company-reports-page .report-card {grid-template-columns:38px 1fr;padding:12px}
+  .company-legacy-shell .company-reports-page .report-export-button {grid-column:1/-1}
+  .company-legacy-shell .workspace-tabs {width:100%}
+  .workspace-tabs button {padding:7px;font-size:13px}
+}
+
+@media (max-width:420px) {
+  .company-legacy-shell .company-topbar .topbar-actions {gap:6px}
+  .company-legacy-shell .company-topbar .governorate-filter {min-width:0;gap:4px;padding:0 6px}
+  .company-legacy-shell .company-topbar .governorate-filter select {min-width:0;flex:1}
+}

@@ -1,3 +1,6 @@
+import {DoctorCycleDetails} from '../../ManagerRepDetailsV2';
+import {buildTeamCycle} from '../../teamCycle.mjs';
+import styles from '../../ManagerDashboardV2.module.css';
 import {useEffect,useState} from 'react';
 import {Notice,Empty} from '../../components/FormPrimitives';
 import {CompanyV2ManagerEditor} from '../../ManagerV2Editors';
@@ -14,6 +17,7 @@ function CompanyTeamsPage({refresh,done,user,governorate,mode='teams'}:Any){
   const {from,to}=companyWeekBounds();
   const [cityFilter,setCityFilter]=useState(governorate||'all');
   const [selectedTeamId,setSelectedTeamId]=useState<string|null>(null);
+  const [cycleTeamId,setCycleTeamId]=useState('');
   const [addManager,setAddManager]=useState(false);
   const [existingManagerId,setExistingManagerId]=useState('');
   const [managerTeamIds,setManagerTeamIds]=useState<string[]>([]);
@@ -27,7 +31,8 @@ function CompanyTeamsPage({refresh,done,user,governorate,mode='teams'}:Any){
   const {data:teams,error:teamsError}=useData('/teams',refresh);
   const {data:users,error:usersError}=useData('/users',refresh);
   const {data:areas}=useData('/areas',refresh);
-  const {data:analyticsSummary}=useData('/analytics/summary',refresh);
+  const {data:analyticsSummary,error:analyticsError}=useData('/analytics/summary'+
+    (cycleTeamId?'?teamId='+encodeURIComponent(cycleTeamId):''),refresh);
   const frequency=analyticsSummary?.frequency,coverage=analyticsSummary?.coverage;
   const {data:visits}=useData('/reports/visits?from='+from+'&to='+to,refresh);
   useEffect(()=>setCityFilter(governorate||'all'),[governorate]);
@@ -97,8 +102,36 @@ function CompanyTeamsPage({refresh,done,user,governorate,mode='teams'}:Any){
     setManagerTeamIds(teamId?[teamId]:[]);
     setAddManager(true);
   };
-  const errors=[teamsError,usersError].filter(Boolean);
+  const errors=[teamsError,usersError,analyticsError].filter(Boolean);
 
+  if(cycleTeamId){
+    const team=teams?.find((item:Any)=>item.id===cycleTeamId);
+    const {teamCycleTargets,teamCycleSummary}=buildTeamCycle(frequency?.items,team||{id:cycleTeamId});
+    return <div className="company-manager-parity">
+      <div className={'manager-legacy-page manager-v2-team-detail-page '+styles.dashboardScope}>
+        <button type="button" className="btn secondary manager-v2-team-back"
+          onClick={()=>setCycleTeamId('')}>← العودة للفرق</button>
+        {analyticsError||teamsError?<Notice kind="error">{analyticsError||teamsError}</Notice>:
+          !frequency||!teams?<Empty text="جارٍ تحميل بيانات السايكل..."/>:
+          !team?<Empty text="الفريق غير متاح"/>:<>
+            <div className="manager-v2-team-detail-identity">
+              <h2>{team.name}</h2><p>{teamCity(team.id)}</p>
+            </div>
+            <div className={styles.kpis} aria-label="ملخص أداء الفريق">
+              {[[reps.filter((rep:Any)=>rep.teamId===team.id).length,'المندوبون'],
+                [teamCoverage(team.id)+'%','التغطية'],[teamCycleSummary.uniqueDoctors,'الأطباء']]
+                .map(([value,label])=><div key={label} className={styles.card+' '+styles.kpi}>
+                  <strong>{value}</strong><span>{label}</span></div>)}
+            </div>
+            <section className="manager-v2-team-cycle-panel">
+              <DoctorCycleDetails key={team.id} scope="team" items={teamCycleTargets}
+                model={{cycle:{start:frequency.cycleStart||'—',end:frequency.cycleEnd||'—'},
+                  doctorProgress:teamCycleSummary}}/>
+            </section>
+          </>}
+      </div>
+    </div>;
+  }
   if(selectedTeam)return <div className="company-team-details-page">
     <button className="back-button" type="button" onClick={()=>setSelectedTeamId(null)}>→ العودة للفرق</button>
     <div className="team-details-head"><div className="team-details-title">
@@ -176,7 +209,9 @@ function CompanyTeamsPage({refresh,done,user,governorate,mode='teams'}:Any){
             <tbody>{visibleTeams.map((team:Any)=>{
               const teamReps=reps.filter((rep:Any)=>rep.teamId===team.id);
               return <tr key={team.id}>
-                <td><strong>{team.name}</strong><small>التغطية: {teamCoverage(team.id)}%</small></td>
+                <td><strong>{team.name}</strong><small>التغطية: {teamCoverage(team.id)}%</small>
+                  <button className="text-button company-cycle-link" type="button"
+                    onClick={()=>setCycleTeamId(team.id)}>تفاصيل السايكل</button></td>
                 <td>{team.province?.name||team.governorate?.name||teamCity(team.id)}</td>
                 <td>{displayManagerName(team.id)}</td>
                 <td>{teamReps.length}</td>

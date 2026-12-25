@@ -174,6 +174,16 @@ test('PostgreSQL preserves real area for each visit target and de-duplicates tea
     assert.equal(companyCoverage.status,200);
     assert.ok(companyCoverage.data.areas.some(x=>x.areaId===north.id));
 
+    const scoped=await call('/analytics/summary?teamId='+team.id,'GET',null,logins.admin);
+    assert.equal(scoped.status,200);
+    assert.deepEqual(scoped.data.coverage.teamTotals,managerCoverage.data.teamTotals);
+    assert.equal(scoped.data.frequency.items.find(row=>row.id===doctor.id).lastVisit,date);
+    assert.equal(scoped.data.coverage.teamTotals[0].target,4);
+    const distribution=async id=>(await call('/manager/visit-distribution?teamId='+id,
+      'GET',null,logins.admin)).data.byType.DOCTOR;
+    assert.equal(await distribution(team.id),2);
+    assert.equal(await distribution(teamTwo.id),0);
+
     // Existing visits without a trusted area are never backfilled by the
     // doctor's present-day area associations or the tour-end GPS coordinates.
     await prisma.visit.create({data:{companyId:company.id,repId:rep.id,
@@ -188,6 +198,13 @@ test('PostgreSQL preserves real area for each visit target and de-duplicates tea
       .map(x=>x.done).sort(),[1,1]);
     assert.equal(withHistorical.data.teamTotals.find(x=>x.teamId===team.id).done,3,
       'Historical visit still contributes to team Frequency but no area is guessed');
+    await prisma.user.update({where:{id:rep.id},data:{teamId:teamTwo.id}});
+    assert.equal(await distribution(team.id),3,'Old tours stay with the original team');
+    assert.equal(await distribution(teamTwo.id),0);
+    const moved=await call('/analytics/summary?teamId='+teamTwo.id,'GET',null,logins.admin);
+    assert.ok(moved.data.frequency.items.every(row=>row.done===0&&!row.lastVisit));
+    const original=await call('/analytics/summary?teamId='+team.id,'GET',null,logins.admin);
+    assert.equal(original.data.coverage.teamTotals[0].done,3);
   }finally{
     if(ids.length){
       const inCompanies={in:ids};

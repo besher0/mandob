@@ -11,7 +11,7 @@ function registerAnalyticsRoutes(route){
   route('get','/api/analytics/frequency.xlsx',async(req,res)=>{
     const output=await withSpreadsheetWork(async()=>{
       const data=await getFrequency(req.user,{
-        period:req.query?.period||'cycle',onDate:req.query?.onDate});
+        period:req.query?.period||'cycle',onDate:req.query?.onDate,teamId:req.query?.teamId});
       return exportFrequencyXlsx(data);
     });
     res.setHeader('Content-Type',
@@ -21,18 +21,18 @@ function registerAnalyticsRoutes(route){
   });
   route('get','/api/analytics/frequency',async(req,res)=>{
     res.json(await getFrequency(req.user,{
-      period:req.query?.period||'cycle',onDate:req.query?.onDate}));
+      period:req.query?.period||'cycle',onDate:req.query?.onDate,teamId:req.query?.teamId}));
   });
   // One computation for clients that display frequency and area coverage together.
   route('get','/api/analytics/summary',async(req,res)=>{
     const frequency=await getFrequency(req.user,{
-      period:req.query?.period||'cycle',onDate:req.query?.onDate});
+      period:req.query?.period||'cycle',onDate:req.query?.onDate,teamId:req.query?.teamId});
     const coverage=await getAreaCoverage(req.user,frequency);
     res.json({frequency,coverage});
   });
   route('get','/api/analytics/area-coverage',async(req,res)=>{
     const frequency=await getFrequency(req.user,{
-      period:req.query?.period||'cycle',onDate:req.query?.onDate});
+      period:req.query?.period||'cycle',onDate:req.query?.onDate,teamId:req.query?.teamId});
     res.json(await getAreaCoverage(req.user,frequency));
   });
   route('get','/api/analytics/product-performance',async(req,res)=>{

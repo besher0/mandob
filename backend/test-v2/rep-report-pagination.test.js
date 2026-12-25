@@ -105,6 +105,12 @@ test('keyset report history reaches old snapshots without leaking other teams or
     assert.ok(managerList.data.items.every(row=>row.teamIdAtSubmission===team.id));
     assert.equal((await call('/rep-reports?paginated=true&cursor='+otherTeamId,
       sessions.manager)).status,404);
+    const filter='/rep-reports?paginated=true&repName=Other&submittedFrom=2026-11-10&submittedTo=2026-11-10';
+    assert.deepEqual((await call(filter,sessions.admin)).data.items.map(row=>row.id),[otherTeamId]);
+    assert.deepEqual((await call(filter,sessions.manager)).data.items,[]);
+    assert.equal((await call(filter,sessions.rep)).status,403);
+    assert.equal((await call('/rep-reports?submittedFrom=2026-11-25&submittedTo=2026-11-20',
+      sessions.manager)).status,400);
     const adminList=await call('/rep-reports?paginated=true',sessions.admin);
     assert.equal(adminList.status,200);
     assert.equal(adminList.data.items.length,50);

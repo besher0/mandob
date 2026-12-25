@@ -278,3 +278,5 @@ body{background:var(--idm-bg)}
 .company-manager-parity .manager-table-card table{min-width:780px}
 .company-manager-parity .manager-table-card{max-width:100%}
 .company-manager-parity .archived-label{margin-inline-start:5px}
+
+:is(.company-legacy-shell,.manager-legacy-shell,.product-manager-shell) .theme-icon{display:inline-block;flex:none;vertical-align:middle}

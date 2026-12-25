@@ -1,9 +1,10 @@
 import {useState} from 'react';
 import {Notice,Empty} from '../../components/FormPrimitives';
 import type {LeaveHistoryRow,UserOption,LeaveReviewStatus} from '../../types/records';
-import {api,patch} from '../../lib/appData';
+import './manager-workspace.css';
+import {patch} from '../../lib/appData';
 import {useData} from '../../lib/dataHooks';
-import {ManagerLegacyHead,managerInitials} from './ManagerUi';
+import {managerInitials} from './ManagerUi';
 
 function LegacyManagerLeavesPage({refresh,done,companyAdmin=false}:{refresh:number;done:()=>void;companyAdmin?:boolean}){
   const [status,setStatus]=useState(''),[busy,setBusy]=useState<string|null>(null);
@@ -32,27 +33,25 @@ function LegacyManagerLeavesPage({refresh,done,companyAdmin=false}:{refresh:numb
   const statusText=(value:string)=>value==='APPROVED'?'مقبولة':
     value==='REJECTED'?'مرفوضة':'قيد المراجعة';
   return <div className="manager-legacy-page">
-    <ManagerLegacyHead title="طلبات الإجازة"
-      subtitle="مراجعة طلبات إجازات المندوبين والموافقة عليها"/>
-    <div className="toolbar manager-toolbar manager-leave-toolbar">
-      <input className="search" value={search} placeholder="ابحث باسم المندوب..."
-        onChange={e=>{setSearch(e.target.value);setPage(0)}}/>
-      <select className="select" value={repId} onChange={e=>{
+    <div className="manager-filter-grid manager-leave-toolbar" role="search" aria-label="فلترة الإجازات">
+      <label className="filter-search">بحث<input type="search" value={search} placeholder="ابحث باسم المندوب..."
+        onChange={e=>{setSearch(e.target.value);setPage(0)}}/></label>
+      <label>المندوب<select value={repId} onChange={e=>{
         setRepId(e.target.value);setPage(0)}}>
         <option value="">كل المندوبين</option>
         {(users||[]).filter((u)=>u.role==='REP').map((rep)=>
           <option key={rep.id} value={rep.id}>{rep.name}</option>)}
-      </select>
-      <select className="select" value={status} onChange={e=>{
+      </select></label>
+      <label>الحالة<select value={status} onChange={e=>{
         setStatus(e.target.value);setPage(0)}}>
         <option value="">كل الحالات</option><option value="PENDING">قيد المراجعة</option>
         <option value="APPROVED">مقبولة</option><option value="REJECTED">مرفوضة</option>
-      </select>
-      <label className="manager-date-field">من
-        <input type="date" className="select" value={from}
+      </select></label>
+      <label>من
+        <input type="date" value={from}
           onChange={e=>{setFrom(e.target.value);setPage(0)}}/></label>
-      <label className="manager-date-field">إلى
-        <input type="date" className="select" value={to}
+      <label>إلى
+        <input type="date" value={to}
           onChange={e=>{setTo(e.target.value);setPage(0)}}/></label>
       <button className="btn secondary" type="button" onClick={reset}>إعادة الضبط</button>
     </div>
@@ -70,7 +69,7 @@ function LegacyManagerLeavesPage({refresh,done,companyAdmin=false}:{refresh:numb
           {leave.reason&&<div className="manager-leave-reason">{leave.reason}</div>}
           {leave.attachment&&<a className="rep-legacy-attachment-link"
             href={'/api/leaves/'+encodeURIComponent(leave.id)+'/attachment'}>
-            📎 {leave.attachment.fileName} • تنزيل المرفق
+            {leave.attachment.fileName} • تنزيل المرفق
           </a>}
           {(leave.status==='PENDING'||companyAdmin)&&<div className="request-actions manager-leave-actions">
             <button className="approve" type="button" disabled={busy!==null||leave.status==='APPROVED'}

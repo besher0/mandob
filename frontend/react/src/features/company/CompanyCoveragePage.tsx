@@ -1,16 +1,20 @@
-import {useState} from 'react';
+import {lazy,useState} from 'react';
 import {Notice,Empty} from '../../components/FormPrimitives';
-import {buildCompanyAreaStats} from '../../companyAreaCoverage.mjs';
+import {companyAreaScope} from '../../companyAreaCoverage.mjs';
 import type {Any} from '../../lib/legacyTypes';
 import {useData} from '../../lib/dataHooks';
 import {CompanyLegacyHead,companyCity,companyCoverageTone,companyCoverageLabel} from './CompanyUi';
 import {CompanyModal} from './CompanyModal';
 import {Frequency} from '../analytics/Frequency';
 
+const Directory=lazy(()=>import('../directory/Directory').then(module=>({default:module.Directory})));
+
 function CompanyCoveragePage({refresh,done,user,governorate='all'}:Any){
-  const {data:analyticsSummary,error:analyticsError}=useData('/analytics/summary',refresh);
+  const [managing,setManaging]=useState(false);
+  const [teamId,setTeamId]=useState('');
+  const {data:analyticsSummary,error:analyticsError}=useData('/analytics/summary'+
+    (teamId?'?teamId='+encodeURIComponent(teamId):''),refresh);
   const frequency=analyticsSummary?.frequency,coverage=analyticsSummary?.coverage;
-  const frequencyError=analyticsError,coverageError=analyticsError;
   const {data:areas,error:areasError}=useData('/areas',refresh);
   const {data:users,error:usersError}=useData('/users',refresh);
   const {data:teams,error:teamsError}=useData('/teams',refresh);
@@ -19,22 +23,21 @@ function CompanyCoveragePage({refresh,done,user,governorate='all'}:Any){
   const [areaStatus,setAreaStatus]=useState('all');
   const [areaLimit,setAreaLimit]=useState(12);
   const areaById=new Map((areas||[]).map((area:Any)=>[area.id,area]));
-  const reps=(users||[]).filter((row:Any)=>row.role==='REP');
-  const teamTotals=coverage?.teamTotals||[];
+  const {teamTotals,rows:areaRows,members:reps,visible,stats:areaStats,unattributed}=companyAreaScope(
+    areas||[],coverage,(users||[]).filter((row:Any)=>row.role==='REP'),teamId);
+  const selectedTeam=teams?.find((team:Any)=>team.id===teamId);
   const companyTarget=teamTotals.reduce((sum:number,row:Any)=>sum+(Number(row.target)||0),0);
   const companyDone=teamTotals.reduce((sum:number,row:Any)=>sum+Math.min(Number(row.done)||0,Number(row.target)||0),0);
   const companyPct=companyTarget?Math.min(100,Math.round(companyDone/companyTarget*100)):0;
-  // Each API row represents one team-area assignment. Do not silently
-  // report those sums as company-wide unique doctor counts.
-  const areaStats=buildCompanyAreaStats(areas||[],coverage?.areas||[],reps);
-  const governorates:string[]=[...new Set<string>((areas||[]).map((area:Any)=>companyCity(area)))].sort((a,b)=>a.localeCompare(b,'ar'));
+  const governorates:string[]=[...new Set<string>(visible.map((area:Any)=>companyCity(area)))].sort((a,b)=>a.localeCompare(b,'ar'));
   const govRows=governorates.filter(city=>governorate==='all'||city===governorate).map(city=>{
-    const ids=new Set((areas||[]).filter((area:Any)=>companyCity(area)===city).map((area:Any)=>area.id));
-    const rows=(coverage?.areas||[]).filter((row:Any)=>ids.has(row.areaId));
+    const ids=new Set(visible.filter((area:Any)=>companyCity(area)===city).map((area:Any)=>area.id));
+    const rows=areaRows.filter((row:Any)=>ids.has(row.areaId));
     const target=rows.reduce((sum:number,row:Any)=>sum+(Number(row.target)||0),0);
     const done=rows.reduce((sum:number,row:Any)=>sum+Math.min(Number(row.done)||0,Number(row.target)||0),0);
     const cityReps=reps.filter((rep:Any)=>(rep.repAreas||[]).some((link:Any)=>ids.has(link.areaId||link.area?.id)));
-    const teamIds=new Set(cityReps.map((rep:Any)=>rep.teamId).filter(Boolean));
+    const teamIds=new Set([...cityReps.map((rep:Any)=>rep.teamId),
+      ...rows.map((row:Any)=>row.teamId)].filter(Boolean));
     return {city,reps:cityReps.length,teams:teamIds.size,target,done,
       remaining:Math.max(0,target-done),
       coverage:target?Math.min(100,Math.round(done/target*100)):0};
@@ -55,15 +58,30 @@ function CompanyCoveragePage({refresh,done,user,governorate='all'}:Any){
     return true;
   });
   const shownAreaRows=filteredAreaRows.slice(0,areaLimit);
-  const errors=[coverageError,frequencyError,areasError,usersError,teamsError].filter(Boolean);
+  const errors=[analyticsError,areasError,usersError,teamsError].filter(Boolean);
   return <div className="company-coverage-page company-coverage-legacy">
-    <CompanyLegacyHead title="التغطية" subtitle="متابعة تحقيق الزيارات المطلوبة خلال السايكل الحالي"
+    <div className="workspace-tabs" role="group" aria-label="المناطق">
+      <button type="button" aria-pressed={!managing} onClick={()=>setManaging(false)}>تغطية المناطق</button>
+      <button type="button" aria-pressed={managing} onClick={()=>setManaging(true)}>إدارة المناطق ومجموعاتها</button>
+    </div>
+    {managing?<div className="company-embedded-v2">
+      <Directory kind="areas" refresh={refresh} done={done} user={user}/>
+    </div>:<>
+    <CompanyLegacyHead title="تغطية المناطق" subtitle="إنجاز الزيارات المطلوبة في السايكل الحالي"
       actions={<div className="cycle-badge"><span>السايكل الحالي</span>
         <strong>{coverage?.cycleStart||frequency?.cycleStart||'—'} — {coverage?.cycleEnd||frequency?.cycleEnd||'—'}</strong></div>}/>
     {errors.length>0&&<Notice kind="error">{errors[0]}</Notice>}
+    <label className="field company-coverage-team-filter">الفريق
+      <select value={teamId} onChange={event=>{setTeamId(event.target.value);setAreaLimit(12);}}>
+        <option value="">كل الفرق</option>
+        {(teams||[]).map((team:Any)=><option key={team.id} value={team.id}>{team.name}</option>)}
+      </select>
+    </label>
+    {!coverage||!areas||!users?(!errors.length&&<Empty text="جارٍ تحميل إحصائيات المناطق..."/>):<>
     <div className="coverage-overview">
-      <article className="coverage-main-card"><div><span>تغطية الشركة</span><strong>{companyPct}%</strong>
-        <small>إجمالي التغطية في جميع الفرق</small></div>
+      <article className="coverage-main-card"><div><span>{teamId?'تغطية '+(selectedTeam?.name||'الفريق'):'تغطية الشركة'}</span>
+        <strong>{companyTarget?companyPct+'%':'دون هدف'}</strong>
+        <small>إجمالي التغطية في كل المحافظات</small></div>
         <div className="coverage-main-progress"><div className="progress-track">
           <div className="progress-value" style={{width:companyPct+'%'}}/></div></div></article>
       <article className="coverage-summary-card"><span>الزيارات المنجزة</span><strong>{companyDone}</strong>
@@ -77,10 +95,10 @@ function CompanyCoveragePage({refresh,done,user,governorate='all'}:Any){
       <div className="coverage-row-card" key={row.city}><div className="coverage-row-name">
         <div className="governorate-icon">{row.city.slice(0,1)}</div><div><strong>{row.city}</strong>
           <span>{row.reps} مندوب • {row.teams} فرق</span></div></div>
-        <div className="coverage-row-progress"><span>التغطية</span><strong>{row.coverage}%</strong>
+        <div className="coverage-row-progress"><span>التغطية</span><strong>{row.target?row.coverage+'%':'دون هدف'}</strong>
           <div className="progress-track"><div className="progress-value" style={{width:row.coverage+'%'}}/></div>
           <small className="company-coverage-targets">المنجز {row.done} / المطلوب {row.target} • المتبقي {row.remaining}</small></div>
-        <span className={'performance-badge '+companyCoverageTone(row.coverage)}>{companyCoverageLabel(row.coverage)}</span>
+        <span className={'performance-badge '+companyCoverageTone(row.coverage)}>{row.target?companyCoverageLabel(row.coverage):'دون هدف'}</span>
       </div>)}</div>
     
     <section className="company-area-coverage-section" aria-label="إحصائيات كل منطقة">
@@ -109,8 +127,7 @@ function CompanyCoveragePage({refresh,done,user,governorate='all'}:Any){
           إعادة ضبط
         </button>}
       </div>
-      {!coverage||!areas?<Empty text="جارٍ تحميل إحصائيات المناطق..."/>:
-        !shownAreaRows.length?<Empty text="لا توجد مناطق تطابق الفلاتر الحالية"/>:
+      {!shownAreaRows.length?<Empty text="لا توجد مناطق تطابق الفلاتر الحالية"/>:
         <div className="company-area-coverage-grid">
           {shownAreaRows.map((row:Any)=><article className="company-area-coverage-card"
             key={row.areaId}>
@@ -166,13 +183,11 @@ function CompanyCoveragePage({refresh,done,user,governorate='all'}:Any){
           onClick={()=>setAreaLimit((limit:number)=>limit+12)}>
           عرض المزيد ({filteredAreaRows.length-shownAreaRows.length} منطقة متبقية)
         </button>}
-      <p className="muted company-area-disclaimer">أعداد الأطباء وA وغير المزارين هنا تمثل
-        تكليفات الفرق داخل المنطقة، وقد تتكرر الجهة عند ارتباطها بأكثر من فريق.
-        إجمالي تغطية الشركة بالأعلى محسوب بصورة مستقلة لتجنّب تكرار الطبيب ضمن الفريق.</p>
+      <p className="muted company-area-disclaimer">يُحتسب الطبيب مرة واحدة في إجمالي الفريق، حتى لو عمل في أكثر من منطقة.</p>
     </section>
     <div className="coverage-bottom-grid">
       <section className="dashboard-card"><div className="card-heading"><div><h3>أداء الفرق</h3>
-        <p>الفرق التي تحتاج متابعة أكبر</p></div>
+  </div>
         <button className="text-button" type="button" onClick={()=>setGoalsOpen(true)}>إدارة الأهداف</button></div>
         <div className="coverage-team-list">{teamTotals.slice().sort((a:Any,b:Any)=>a.coverage-b.coverage)
           .map((row:Any)=><div className="coverage-team-item" key={row.groupKey}>
@@ -190,13 +205,15 @@ function CompanyCoveragePage({refresh,done,user,governorate='all'}:Any){
           {!lowAreaRows.length&&<Empty text="لا توجد مناطق منخفضة التغطية حالياً"/>}</div>
       </section>
     </div>
-    {coverage?.unattributedHistoricalVisits>0&&<Notice>
-      يوجد {coverage.unattributedHistoricalVisits} زيارة تاريخية بلا منطقة محفوظة؛ بقيت ضمن إجمالي الفريق فقط.
+    {unattributed>0&&<Notice>
+      يوجد {unattributed} زيارة بلا منطقة مسجّلة. تُحتسب ضمن إجمالي الفريق فقط.
     </Notice>}
+    </>}
     <CompanyModal open={goalsOpen} title="الأهداف والتكرار"
       onClose={()=>setGoalsOpen(false)} wide>
       <div className="company-embedded-v2"><Frequency refresh={refresh} user={user} done={done}/></div>
     </CompanyModal>
+    </>}
   </div>;
 }
 

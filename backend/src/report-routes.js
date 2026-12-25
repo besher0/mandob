@@ -47,6 +47,22 @@ function registerReportRoutes(route,auditWrite){
         where.AND=[{OR:[{teamIdAtSubmission:{in:teamIds}},{teamIdAtSubmission:null,rep:{repAreas:{some:{area:{OR:[{city},{province:{name:city}}]}}}}}]}];
       }
     }
+    // Apply submission filters before pagination, including the cursor lookup.
+    const {submittedFrom,submittedTo,repName}=req.query;
+    if(submittedFrom!==undefined||submittedTo!==undefined||repName!==undefined){
+      requireRole(req.user,['TEAM_MANAGER','COMPANY_ADMIN']);
+      if(repName!==undefined){
+        if(typeof repName!=='string'||!repName.trim()||repName.length>120)
+          throw new HttpError(400,'اسم المندوب غير صالح');
+        where.rep={name:{contains:repName.trim(),mode:'insensitive'}};
+      }
+      if(submittedFrom!==undefined||submittedTo!==undefined){
+        const from=submittedFrom===undefined?null:asDate(submittedFrom);
+        const to=submittedTo===undefined?null:asDate(submittedTo);
+        if(from&&to&&from>to)throw new HttpError(400,'تاريخ النهاية يسبق البداية');
+        where.createdAt={...(from?{gte:from}:{}),...(to?{lt:new Date(to.getTime()+86400000)}:{})};
+      }
+    }
     // Preserve the old array response for existing company/manager screens.
     // The REP history opts in to a stable keyset cursor (createdAt,id) so
     // newly submitted reports cannot shift pages and skip/duplicate rows.

@@ -114,7 +114,7 @@ function GroupedTargetsTable({items,headers,renderRow}:{
   </>;
 }
 export function DoctorCycleDetails({items,model,scope='rep'}:{
-  items:ManagerRepTarget[];model:Model;scope?:'rep'|'team'
+  items:ManagerRepTarget[];model:Pick<Model,'cycle'|'doctorProgress'>;scope?:'rep'|'team'
 }){
   const [status,setStatus]=useState('ALL');
   const summary=model.doctorProgress;

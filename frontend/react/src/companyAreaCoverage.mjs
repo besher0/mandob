@@ -56,3 +56,23 @@ export function buildCompanyAreaStats(areas=[],coverageRows=[],reps=[]){
   })).sort((a,b)=>a.city.localeCompare(b.city,'ar')||
     a.areaName.localeCompare(b.areaName,'ar'));
 }
+
+// Preserve areas assigned without goals and historical visit areas after a transfer.
+// Never add area totals to derive team coverage, as one doctor may work in several.
+export function companyAreaScope(areas,coverage,reps,teamId){
+  const matches=row=>!teamId||row.groupKey==='team:'+teamId;
+  const teamTotals=(coverage?.teamTotals||[]).filter(matches);
+  const rows=(coverage?.areas||[]).filter(matches);
+  const members=teamId?reps.filter(rep=>rep.teamId===teamId):reps;
+  const ids=new Set(rows.map(row=>row.areaId));
+  for(const rep of members){
+    for(const link of rep.repAreas||[])ids.add(link.areaId||link.area?.id);
+  }
+  const visible=teamId?areas.filter(area=>ids.has(area.id)):areas;
+  return {
+    teamTotals,rows,members,visible,
+    stats:buildCompanyAreaStats(visible,rows,members),
+    unattributed:teamId?teamTotals.reduce((n,row)=>n+count(row.unattributedHistoricalVisits),0):
+      count(coverage?.unattributedHistoricalVisits)
+  };
+}

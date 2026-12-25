@@ -1,4 +1,4 @@
-// Capture actual Chromium renderings for all four roles at desktop and mobile
+// Capture actual Chromium renderings for role workspaces at desktop and mobile
 // widths. Mock API data is for layout smoke checks only, not production UAT
 // or proof of pixel-level parity with mandob-v2.
 import {chromium} from 'playwright';
@@ -13,6 +13,7 @@ const output=path.resolve(root,'..','..','visual-v2-role-evidence');
 const origin='http://127.0.0.1:5174';
 const pages={
   SUPER_ADMIN:['companies'],
+  PRODUCT_MANAGER:['dashboard','inbox'],
   COMPANY_ADMIN:['dashboard','governorates','teams','coverage','reports',
     'cycles','settings','access','users','products','areas','doctors','pharmacies','hospitals','visits','leaves','frequency','area-coverage'],
   TEAM_MANAGER:['dashboard','users','teams','doctors','pharmacies','hospitals','areas',
@@ -21,7 +22,7 @@ const pages={
     'pharmacies','hospitals','areas','plan-products','rep-settings','new-visit',
     'visits','new-leave','leaves','frequency','area-coverage']
 };
-const prefixes={SUPER_ADMIN:'super-admin',COMPANY_ADMIN:'company',TEAM_MANAGER:'manager',REP:'rep'};
+const prefixes={PRODUCT_MANAGER:'product-manager',SUPER_ADMIN:'super-admin',COMPANY_ADMIN:'company',TEAM_MANAGER:'manager',REP:'rep'};
 const user=(role)=>({
   id:'11111111-1111-4111-8111-111111111111',
   companyId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
@@ -31,6 +32,41 @@ const user=(role)=>({
 const fixtures=(url,role)=>{
   const p=new URL(url).pathname;
   if(p==='/api/me'||p==='/api/login')return {user:user(role)};
+  const query=new URL(url).searchParams;
+  if(role==='PRODUCT_MANAGER'){
+    if(p==='/api/product-manager/targets')return {teams:[{id:'one',name:'فريق حلب'}],reps:[{id:'rep',name:'سامي'}]};
+    if(p==='/api/product-manager/inbox')return [{id:'in',authorName:'سامي',body:'طلب عينات إضافية',createdAt:'2026-11-04T10:00:00Z'}];
+    if(p==='/api/product-manager/notes')return [{id:'out',targetType:'TEAM',targetId:'one',
+      body:'يرجى متابعة توفر العينات في الصيدليات.',createdAt:'2026-11-04T11:30:00Z'}];
+    return {};
+  }
+  if(role==='COMPANY_ADMIN'||role==='TEAM_MANAGER'){
+    if(p==='/api/rep-reports')return {items:[{id:'saved',repName:'سامي أحمد',totalTargets:7,
+      createdAt:'2026-11-03T12:00:00Z'}],nextCursor:null};
+    if(p==='/api/rep-reports/saved')return {repName:'سامي أحمد',snapshot:{
+      from:'2026-11-01',to:'2026-11-03',totalTargets:7,tours:1,
+      rows:[{id:'visit',type:'DOCTOR',date:'2026-11-02',targets:[{name:'د. هدى',area:'المركز'}]}]
+    }};
+    if(p==='/api/leaves')return [{id:'leave',repName:'سامي أحمد',status:'PENDING',type:'سنوية',
+      fromDate:'2026-11-04',toDate:'2026-11-05',reason:'إجازة عائلية'}];
+    if(role==='COMPANY_ADMIN'&&p==='/api/teams')return [{id:'one',name:'فريق حلب'},{id:'two',name:'فريق دمشق'}];
+    const teamId=query.get('teamId');
+    if(p==='/api/analytics/summary'){
+      const own=role==='TEAM_MANAGER'?user(role).teamId:teamId||'one';
+      const items=[
+        {id:'first',name:'د. هدى',teamId:own,specialty:'قلبية',grade:'A',target:4,done:2,lastVisit:'2026-11-03'},
+        {id:'second',name:'د. أحمد',teamId:own,specialty:'داخلية',grade:'B',target:2,done:0}
+      ];
+      if(!teamId&&role==='COMPANY_ADMIN')items.push({id:'third',name:'د. علي',teamId:'two',target:2,done:2});
+      return {frequency:{items,cycleStart:'2026-11-01',cycleEnd:'2026-11-30'},coverage:{
+        teamTotals:[{groupKey:'team:'+own,teamId:own,teamName:'فريق حلب',target:6,done:2,coverage:33}],
+        areas:[{areaId:'central',areaName:'المركز',groupKey:'team:'+own,target:6,done:2,coverage:33}]
+      }};
+    }
+    if(p==='/api/manager/visit-distribution')return {from:'2026-11-01',to:'2026-11-30',
+      byType:{DOCTOR:teamId?2:4,PHARMACY:1,HOSPITAL:0},byRep:[{id:'rep',name:'سامي أحمد',coverage:67}],
+      byProduct:[{id:'p',name:'صنف أول',promotions:2,quantity:4}]};
+  }
   if(p==='/api/manager/assigned-teams')return {teams:[],activeTeamId:null};
   if(role==='REP'&&p==='/api/areas')return [{id:'fixture-area',name:'المدينة'}];
   // Non-empty medical rows exercise the v2 table layout and overflow path.
@@ -277,7 +313,7 @@ try{
               ]
             };
             const fixtureRoutes={
-              '**/api/analytics/summary':{
+              '**/api/analytics/summary*':{
                 frequency:{cycleStart:'2026-11-01',cycleEnd:'2026-11-30'},
                 coverage:fixtureCoverage
               },
@@ -588,6 +624,19 @@ try{
             if(!location.includes('دمشق')||!location.includes('حلب'))
               throw Error('Company team city column omitted assigned member locations');
             await filter.selectOption('all');
+            await page.getByRole('button',{name:'تفاصيل السايكل'}).click();
+            const cycle=page.locator('.manager-v2-team-cycle-panel');
+            await cycle.getByText('د. هدى',{exact:true}).waitFor();
+            await cycle.getByRole('button',{name:/غير مزار/}).click();
+            await cycle.getByText('د. أحمد',{exact:true}).waitFor();
+            if(await cycle.getByText('د. هدى',{exact:true}).count())throw Error('Cycle status leaked another doctor');
+            await cycle.getByRole('button',{name:/ناقص التكرار/}).click();
+            await cycle.getByText('2026-11-03',{exact:true}).waitFor();
+            await cycle.locator('summary').click();
+            await cycle.getByRole('checkbox',{name:'قلبية'}).uncheck();
+            await cycle.getByText('د. هدى',{exact:true}).waitFor({state:'hidden'});
+            await page.locator('.manager-v2-team-back').click();
+            detailInteractions.push({role,section,viewport:viewportName,action:'team cycle status and specialty filters'});
             const controls=page.locator('.company-v2-team-table .company-v2-row-actions');
             const save=controls.getByRole('button',{name:'حفظ'});
             if(!await save.isDisabled())
@@ -627,6 +676,18 @@ try{
             await page.locator('.company-area-teams-details summary').click();
             if(await page.locator('.company-area-team-row').count()!==2)
               throw Error('Company area detail omits assigned team rows');
+            if(!page.url().endsWith('/company/areas'))throw Error('Coverage bookmark did not open areas');
+            await search.fill('');
+            await page.locator('.company-coverage-team-filter select').selectOption('two');
+            await page.waitForFunction(()=>document.querySelectorAll('.company-area-coverage-card').length===1);
+            await cards.locator('.company-area-teams-details summary').click();
+            if(!((await cards.innerText()).includes('فريق باء'))||await cards.locator('.company-area-team-row').count()!==1)
+              throw Error('Area totals included another team');
+            await page.getByRole('button',{name:'إدارة المناطق ومجموعاتها'}).click();
+            await page.getByRole('heading',{name:'إدارة المناطق وتفاصيلها'}).waitFor();
+            await page.getByRole('button',{name:'تغطية المناطق'}).click();
+            await cards.first().waitFor();
+            if(await cards.count()!==1)throw Error('Area team selection lost');
             detailInteractions.push({role,section,viewport:viewportName,
               action:'per-area statistics, goal-free areas, team breakdown and filters'});
           }
@@ -723,6 +784,60 @@ try{
             detailInteractions.push({role,section,viewport:viewportName,
               action:'standalone company samples and preserved distribution permissions'});
           }
+          if(role==='COMPANY_ADMIN'&&section==='frequency'){
+            const plan=page.locator('.manager-donut strong');
+            await plan.getByText('50%',{exact:true}).waitFor();
+            await page.locator('.manager-analytics-period-toolbar').getByLabel('الفريق').selectOption('one');
+            await plan.getByText('33%',{exact:true}).waitFor();
+            await Promise.all([
+              page.waitForRequest(req=>req.url().includes('visit-distribution?period=month')&&req.url().includes('teamId=one')),
+              page.locator('.manager-analytics-period-toolbar').getByLabel('الفترة').selectOption('month')
+            ]);
+            await page.locator('.manager-analytics-period-toolbar').getByLabel('الفريق').selectOption('');
+            await plan.getByText('50%',{exact:true}).waitFor();
+            detailInteractions.push({role,section,viewport:viewportName,action:'company and team analytics'});
+          }
+          if(['COMPANY_ADMIN','TEAM_MANAGER'].includes(role)&&section==='reports'){
+            await page.getByRole('button',{name:'مراجعة التقرير'}).click();
+            const dialog=page.getByRole('dialog',{name:'مراجعة تقرير الزيارات'});
+            await dialog.getByText('د. هدى').waitFor();
+            if(await dialog.evaluate(el=>el.scrollWidth>el.clientWidth+1))throw Error('Report dialog overflows');
+            await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+            await page.locator('.report-export-row summary').click();
+            await page.getByLabel('الزيارات من').waitFor();
+            if(role==='COMPANY_ADMIN'){
+              await page.getByRole('button',{name:'تقارير الأداء والتغطية'}).click();
+              await page.locator('.report-card').first().waitFor();
+            }
+            detailInteractions.push({role,section,viewport:viewportName,action:'report review and period controls'});
+          }
+          if(['COMPANY_ADMIN','TEAM_MANAGER'].includes(role)&&section==='leaves'){
+            await page.locator('.manager-leave-actions .approve').waitFor();
+            if((await page.locator('.manager-leave-actions').evaluate(el=>getComputedStyle(el).display))!=='flex')
+              throw Error('Leave review actions lost their layout');
+            detailInteractions.push({role,section,viewport:viewportName,action:'leave review controls'});
+          }
+          if(role==='PRODUCT_MANAGER'){
+            if(await page.locator('.sidebar nav .theme-icon').count()!==2)throw Error('Missing product icons');
+            if(section==='dashboard'){
+              await page.getByRole('button',{name:'تعديل',exact:true}).click();
+              const form=page.locator('.notes-composer');
+              if(await form.locator('select').last().inputValue()!=='one')throw Error('Note recipient changed');
+              await form.locator('textarea').fill('ملاحظة معدلة');
+              const request=page.waitForRequest(req=>req.method()==='PATCH'&&req.url().endsWith('/notes/out'));
+              await form.locator('button[type=submit]').click();
+              const payload=(await request).postDataJSON();
+              if(payload.targetId!=='one'||payload.body!=='ملاحظة معدلة')throw Error('Incorrect note payload');
+            }else{
+              await page.getByText('طلب عينات إضافية').waitFor();
+              if(await page.locator('.notes-composer,.note-actions').count())throw Error('Inbox must be read only');
+            }
+            detailInteractions.push({role,section,viewport:viewportName,action:'product manager notes'});
+          }
+          if(['COMPANY_ADMIN','TEAM_MANAGER','PRODUCT_MANAGER'].includes(role)&&
+             ['leaves','reports','frequency','inbox'].includes(section)&&
+             await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1))
+            throw Error('Management page wider than viewport');
           if(role==='SUPER_ADMIN'&&section==='companies'){
             const steps=await page.locator('.admin-v2-form-step').count();
             if(steps!==2)throw Error('Safe two-stage company creation UI missing');
@@ -735,7 +850,7 @@ try{
         if(role==='TEAM_MANAGER'&&section==='teams')
           await page.unroute('**/api/manager/assigned-teams');
         if(role==='COMPANY_ADMIN'&&section==='coverage'){
-          for(const pattern of ['**/api/analytics/summary','**/api/areas','**/api/users','**/api/teams'])
+          for(const pattern of ['**/api/analytics/summary*','**/api/areas','**/api/users','**/api/teams'])
             await page.unroute(pattern);
         }
         if(role==='COMPANY_ADMIN'&&section==='teams'){

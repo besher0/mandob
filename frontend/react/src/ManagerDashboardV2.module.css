@@ -179,6 +179,14 @@
   gap: 14px;
   margin: 18px 0;
 }
+:global(.manager-v2-team-detail-page) .kpis {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 540px) {
+  :global(.manager-v2-team-detail-page) .kpis { gap: 8px; }
+  :global(.manager-v2-team-detail-page) .kpi { padding: 14px 8px; text-align: center; }
+  :global(.manager-v2-team-detail-page) .kpi strong { font-size: 21px; }
+}
 .kpi strong {
   display: block;
   font-size: 25px;

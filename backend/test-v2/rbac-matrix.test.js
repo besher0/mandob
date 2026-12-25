@@ -37,7 +37,7 @@ const matrix=[
   ['GET','/api/manager/reps/:id/v2-targets','M'],
   ['GET','/api/manager/areas/:id/performance','M'],
   ['GET','/api/manager/medical-stats','AM'],
-  ['GET','/api/manager/visit-distribution','M'],
+  ['GET','/api/manager/visit-distribution','AM'],
   ['PATCH','/api/manager/medical/:kind/:id','M'],
   ['POST','/api/teams','A'],
   ['PATCH','/api/teams/:id','A'],
@@ -689,8 +689,28 @@ test('v2 API route inventory and role/tenant authorization matrix',{
     assert.ok(Array.isArray(managerDistribution.data.byRep));
     assert.equal((await call('/api/manager/visit-distribution?period=invalid',
       'GET',null,cookies.M)).status,400);
-    assert.equal((await call('/api/manager/visit-distribution',
-      'GET',null,cookies.A)).status,403);
+    const companyDistribution=await call('/api/manager/visit-distribution','GET',null,cookies.A);
+    assert.equal(companyDistribution.status,200);
+    assert.ok(companyDistribution.data.byRep.some(row=>row.id===otherRep.id));
+    assert.ok(companyDistribution.data.byRep.some(row=>row.id===rep.id));
+    const selectedDistribution=await call('/api/manager/visit-distribution?teamId='+teamOther.id,
+      'GET',null,cookies.A);
+    assert.equal(selectedDistribution.status,200);
+    assert.ok(selectedDistribution.data.byRep.some(row=>row.id===otherRep.id));
+    assert.ok(!selectedDistribution.data.byRep.some(row=>row.id===rep.id));
+    const selectedSummary=await call('/api/analytics/summary?teamId='+teamOther.id,'GET',null,cookies.A);
+    assert.equal(selectedSummary.status,200);
+    assert.ok(selectedSummary.data.frequency.items.some(row=>row.id===otherDoctor.id));
+    assert.ok(selectedSummary.data.frequency.items.every(row=>row.teamId===teamOther.id));
+    assert.ok(selectedSummary.data.coverage.areas.every(row=>row.teamId===teamOther.id));
+    for(const path of ['manager/visit-distribution','analytics/summary','analytics/area-coverage',
+      'analytics/frequency','analytics/frequency.xlsx']){
+      const endpoint='/api/'+path+'?teamId=';
+      assert.equal((await call(endpoint+foreignTeam.id,'GET',null,cookies.A)).status,404,path);
+      assert.equal((await call(endpoint+'bad-id','GET',null,cookies.A)).status,400,path);
+      assert.equal((await call(endpoint+teamOther.id,'GET',null,cookies.M)).status,403,path);
+      assert.equal((await call(endpoint+teamOther.id,'GET',null,cookies.R)).status,403,path);
+    }
     const managerFrequencyWeek=await call('/api/analytics/frequency?period=week'+
       '&onDate=2026-11-20','GET',null,cookies.M);
     assert.equal(managerFrequencyWeek.status,200,JSON.stringify(managerFrequencyWeek.data));

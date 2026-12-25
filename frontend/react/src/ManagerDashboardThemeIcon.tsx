@@ -1,5 +1,13 @@
 import type { CSSProperties } from 'react';
 const paths: Record<string, string> = {
+  governorates:'m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15m6-12v15',
+  sales:'M3 4h3l3 12h10l2-9H7M10 20h.1m7.9 0h.1M13 4h4m-2-2v4',
+  cycles:'M20 10a8 8 0 0 0-14-3l-2 3m0-6v6h6m-6 4a8 8 0 0 0 14 3l2-3m0 6v-6h-6',
+  access:'M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM9 12l2 2 4-5',
+  send:'M3 4l18 8-18 8 3-8Zm3 8h15',
+  inbox:'M3 13l3-9h12l3 9v7H3Zm0 0h5l2 3h4l2-3h5',
+  edit:'m4 16 12-12 4 4-12 12-5 1Zm9-9 4 4',
+  trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7',
   target:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z',
   warning:'m12 3 10 18H2ZM12 9v5m0 3v1',
   home:'M3 10 12 3l9 7M5 9v12h5v-7h4v7h5V9',
@@ -18,7 +26,7 @@ const paths: Record<string, string> = {
   account:'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM3 22v-2a9 9 0 0 1 18 0v2',
   bell:'M5 17h14l-2-3V8A5 5 0 0 0 7 8v6Zm5 3a2 2 0 0 0 4 0',
 };
-const aliases: Record<string,string> = {'🎯':'target','⚠️':'warning','👨‍⚕️':'doctors','🩺':'doctors','💊':'pharmacies','🏥':'hospitals','📍':'areas','👥':'team','🗂':'teams','📄':'reports','📊':'analytics','🚗':'tours','📦':'products','🏖':'leaves','⚙':'settings','▦':'home','dashboard':'home'};
+const aliases: Record<string,string> = {users:'team',visits:'tours',frequency:'analytics','area-coverage':'areas','🎯':'target','⚠️':'warning','👨‍⚕️':'doctors','🩺':'doctors','💊':'pharmacies','🏥':'hospitals','📍':'areas','👥':'team','🗂':'teams','📄':'reports','📊':'analytics','🚗':'tours','📦':'products','🏖':'leaves','⚙':'settings','▦':'home','dashboard':'home'};
 export function ThemeIcon({name,size=24,className}:{name:string;size?:number;className?:string}) {
   const key=aliases[name]??name;
   // Preserve the existing navigation artwork while tinting it through currentColor.

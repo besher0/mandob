@@ -224,9 +224,7 @@ export function ManagerV2TeamMembers({team,reps,onRep,onAdd,onClose}:{
   team:Row;reps:Row[];onRep:(id:string)=>void;onAdd:()=>void;onClose:()=>void
 }){
   return <Dialog title="إدارة مندوبين الفريق" onClose={onClose}>
-    <p className="manager-v2-editor-note">أعضاء الفريق الحاليون. بسبب اعتماد
-      قاعدة البيانات على فريق واحد لكل مندوب، نقل الأعضاء بين الفرق يحتاج إدارة
-      الشركة؛ لذلك لا نعرض مربعات حفظ تؤدي إلى نقل وهمي.</p>
+    <p className="manager-v2-editor-note">نقل المندوبين بين الفرق من صلاحيات مدير الشركة.</p>
     <div className="manager-v2-member-list">
       {reps.length?reps.map(rep=><div className="manager-v2-member" key={rep.id}>
         <label><input type="checkbox" checked disabled

@@ -1,3 +1,4 @@
+import {buildTeamCycle} from '../../teamCycle.mjs';
 import {useState} from 'react';
 import {useSearchParams} from 'react-router-dom';
 import {Notice,Empty} from '../../components/FormPrimitives';
@@ -50,37 +51,9 @@ function LegacyManagerTeamsPage({refresh,done,navigateTo}:Any){
     finally{setTeamSwitchBusy(false);}
   }
   const detailedTeam=(teams||[]).find((row:Any)=>row.id===detailedTeamId);
-  const detailedDoctorRows=assignments?.activeTeamId===detailedTeamId?
-    (detailedAnalytics?.frequency?.items||[]).filter((row:Any)=>
-      row.teamId===detailedTeamId):[];
-  const teamCycleTargets=detailedDoctorRows.map((row:Any)=>{
-    const requiredVisits=Math.max(0,Number(row.target)||0);
-    const completedVisits=Math.max(0,Number(row.done)||0);
-    const rawAreas=row.area&&typeof row.area==='object'?[row.area]:
-      row.area?[{id:'area:'+row.area,name:row.area}]:[];
-    const specialty=String(row.specialty||'بلا اختصاص');
-    return {
-      key:'DOCTOR:'+row.id,id:row.id,type:'DOCTOR',name:row.name,
-      repId:'',repName:(row.representatives||[])
-        .map((r:Any)=>r.name).filter(Boolean).join('، ')||'—',
-      teamId:detailedTeamId,teamName:detailedTeam?.name||'—',
-      classCode:row.grade||'—',specialtyId:specialty,
-      specialties:[specialty],areas:rawAreas,
-      requiredVisits,completedVisits,
-      remainingVisits:Math.max(0,requiredVisits-completedVisits),
-      coverage:requiredVisits?Math.min(100,Math.round(completedVisits/requiredVisits*100)):0,
-      progressStatus:completedVisits===0?'UNVISITED':
-        completedVisits>=requiredVisits?'COMPLETE':'INCOMPLETE',
-      lastVisit:row.lastVisit||null
-    };
-  });
-  const teamCycleSummary={
-    uniqueDoctors:new Set(teamCycleTargets.map((row:Any)=>row.id)).size,
-    assignments:teamCycleTargets.length,
-    unvisited:teamCycleTargets.filter((row:Any)=>row.progressStatus==='UNVISITED').length,
-    incomplete:teamCycleTargets.filter((row:Any)=>row.progressStatus==='INCOMPLETE').length,
-    complete:teamCycleTargets.filter((row:Any)=>row.progressStatus==='COMPLETE').length
-  };
+  const {teamCycleTargets,teamCycleSummary}=buildTeamCycle(
+    assignments?.activeTeamId===detailedTeamId?detailedAnalytics?.frequency?.items:[],
+    detailedTeam||{id:detailedTeamId});
   if(detailedTeamId){
     return <div className={'manager-legacy-page manager-v2-team-detail-page '+managerV2Styles.dashboardScope}>
       <button className="btn secondary manager-v2-team-back" type="button"

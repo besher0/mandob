@@ -27,7 +27,10 @@ test('reports tab is visible for company administrators, managers and reps',()=>
   assert.match(managerMenu,/\['reports','التقارير'\]/);
   assert.match(repMenu,/\['reports','التقارير'\]/);
   const companyLayout=app.slice(app.indexOf('function PageLayout('),app.indexOf("if(user.role==='COMPANY_ADMIN'){",app.indexOf('function PageLayout(')));
-  assert.match(companyLayout,/'coverage','sales','cycles','settings','access'/);
+  assert.match(companyLayout,/'sales','cycles','settings','access','products','visits','reports','leaves','frequency'/);
+  assert.doesNotMatch(companyLayout,/'coverage'/);
+  assert.match(app,/case 'areas':return <CompanyCoveragePage/);
+  assert.match(app,/case 'coverage':case 'area-coverage':return <Navigate to=\{routePath\(user.role,'areas'\)/);
   assert.doesNotMatch(companyLayout,/'coverage','reports','cycles'/);
   assert.match(app,/case 'reports':return <CompanyReportWorkspace/);
   assert.match(app,/case 'visits':return <div className="company-manager-parity"><ManagerVisits/);

@@ -293,53 +293,53 @@
 .manager-legacy-shell .manager-rep-period-tabs button.active{
   background:#fff;color:#172c64;border-color:#909cbc;
 }
-.manager-legacy-shell :is(.manager-report-review-summary,.manager-report-stats,.manager-rep-stats){
+:is(.manager-legacy-shell,.company-manager-parity) :is(.manager-report-review-summary,.manager-report-stats,.manager-rep-stats){
   gap:11px;min-width:0;
 }
-.manager-legacy-shell .manager-report-tour{
+:is(.manager-legacy-shell,.company-manager-parity) .manager-report-tour{
   border:1px solid #dbe3f4;border-radius:14px;background:#f9fcfa;padding:12px;
 }
-.manager-legacy-shell .manager-leave-card{
+:is(.manager-legacy-shell,.company-manager-parity) .manager-leave-card{
   border:1px solid var(--detail-line);background:#fff;
   border-radius:15px;box-shadow:var(--detail-shadow);
 }
-.manager-legacy-shell .manager-leave-actions :is(.approve,.reject){
+:is(.manager-legacy-shell,.company-manager-parity) .manager-leave-actions :is(.approve,.reject){
   min-height:39px;border-radius:10px;padding-inline:14px;
 }
 
 /* Shared modals: proper viewport bounds, contrast, centered desktop / full-width phone. */
-.manager-legacy-shell .modal-backdrop.manager-inline-modal,
+:is(.manager-legacy-shell,.company-manager-parity) .modal-backdrop.manager-inline-modal,
 .company-legacy-shell .company-modal-backdrop{
   position:fixed;inset:0;z-index:500;
   background:#182746ad;backdrop-filter:blur(3px);
   overflow-y:auto;overscroll-behavior:contain;padding:24px;
   display:flex;align-items:center;justify-content:center;
 }
-.manager-legacy-shell .manager-inline-modal .modal,
+:is(.manager-legacy-shell,.company-manager-parity) .manager-inline-modal .modal,
 .company-legacy-shell .company-modal-card{
   position:relative;margin:auto;max-height:calc(100dvh - 48px);overflow-y:auto;
   max-width:min(780px,100%);width:100%;min-width:0;
   background:#fff;border:1px solid #dbe3f4;border-radius:20px;
   box-shadow:0 26px 72px #18274640;color:#192f6b;
 }
-.manager-legacy-shell .manager-inline-modal .modal-head,
+:is(.manager-legacy-shell,.company-manager-parity) .manager-inline-modal .modal-head,
 .company-legacy-shell .company-modal-head{
   position:sticky;top:0;z-index:2;background:#fff;
   display:flex;align-items:center;justify-content:space-between;gap:12px;
   padding:18px 20px;border-bottom:1px solid #dbe3f4;
 }
-.manager-legacy-shell .manager-inline-modal .modal-head h3,
+:is(.manager-legacy-shell,.company-manager-parity) .manager-inline-modal .modal-head h3,
 .company-legacy-shell .company-modal-head h3{
   margin:0;font-size:18px;color:#192f6b;
 }
-.manager-legacy-shell .manager-inline-modal .close-btn,
+:is(.manager-legacy-shell,.company-manager-parity) .manager-inline-modal .close-btn,
 .company-legacy-shell .company-modal-close{
   display:grid;place-items:center;width:37px;height:37px;min-width:37px;
   border:0;border-radius:10px;background:#edf1fa;color:#0B1B49;
 }
-.manager-legacy-shell .manager-inline-modal .close-btn:hover,
+:is(.manager-legacy-shell,.company-manager-parity) .manager-inline-modal .close-btn:hover,
 .company-legacy-shell .company-modal-close:hover{background:#edf1fa}
-.manager-legacy-shell .manager-inline-modal .modal> :not(.modal-head){max-width:100%}
+:is(.manager-legacy-shell,.company-manager-parity) .manager-inline-modal .modal> :not(.modal-head){max-width:100%}
 .manager-legacy-shell .manager-inline-modal .manager-check-grid{display:grid;gap:9px}
 .manager-legacy-shell .manager-inline-modal .manager-check-row{
   border-radius:11px;border:1px solid var(--detail-line);background:#f7f9fd;padding:11px;

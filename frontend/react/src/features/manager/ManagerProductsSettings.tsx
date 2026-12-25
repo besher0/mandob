@@ -105,8 +105,6 @@ function LegacyManagerSettingsPage({refresh,user,done}:Any){
             <strong>{user.name}</strong></div>
           <div className="manager-setting-value"><span>اسم المستخدم</span>
             <strong>{user.username}</strong></div>
-          <small className="muted">البريد ورقم الهاتف غير مسجلين حالياً في حسابات النظام الجديد،
-            لذلك لا نعرض بيانات الاتصال التجريبية القديمة.</small>
         </div>
         {team&&<div id="manager-settings-instructions" className="card section">
           <h3>تعليمات المدير للمندوبين</h3>

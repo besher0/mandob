@@ -2,7 +2,7 @@
 const {prisma,HttpError,requireRole,companyId,scope,asDate,safeInt}=require('../auth');
 const {listVisit,include:visitInclude}=require('../visit-service');
 const {managerActivityWindow}=require('../manager-activity-window');
-const {periodWindow}=require('../analytics-service');
+const {periodWindow,companyAnalyticsTeam}=require('../analytics-service');
 const {validId,formatDate}=require('../route-helpers');
 const {cycleBounds}=require('../doctor-goal-service');
 const {workingDaysWithin}=require('../domain');
@@ -82,22 +82,26 @@ function registerManagerAnalyticsRoutes(route){
   // Accurate manager analytics for the requested cycle/week/month, without
   // relying on just the first 200 historical tour records.
   route('get','/api/manager/visit-distribution',async(req,res)=>{
-    requireRole(req.user,['TEAM_MANAGER']);
-    const c=companyId(req.user),teamId=req.user.teamId;
-    if(!teamId)throw new HttpError(403,'لم يتم تحديد فريق');
+    requireRole(req.user,MANAGEMENT);
+    const c=companyId(req.user);
+    const selectedTeam=await companyAnalyticsTeam(req.user,req.query?.teamId);
+    const teamId=req.user.role==='COMPANY_ADMIN'?selectedTeam:req.user.teamId;
+    if(req.user.role==='TEAM_MANAGER'&&!teamId)throw new HttpError(403,'لم يتم تحديد فريق');
     const settings=await prisma.companySettings.findUnique({where:{companyId:c}});
     const {start,end}=cycleBounds(settings);
     const period=req.query?.period||'cycle';
     const {start:from,end:to}=periodWindow(start,end,period,req.query?.onDate);
-    const where={companyId:c,teamIdAtVisit:teamId,visitDate:{gte:from,lte:to}};
+    const where={companyId:c,...(teamId?{teamIdAtVisit:teamId}:{}),visitDate:{gte:from,lte:to}};
+    const rosterWhere={companyId:c,role:'REP',...(teamId?{teamId}:{})};
+    const teamCondition=teamId?Prisma.sql`AND v."teamIdAtVisit"=${teamId}`:Prisma.empty;
     const [byType,byRep,roster,productPromotions]=await Promise.all([
       prisma.visit.groupBy({by:['type'],where,_count:{_all:true}}),
       prisma.$queryRaw`SELECT v."repId" AS "repId", COUNT(t."id")::integer AS "count"
         FROM "Visit" v INNER JOIN "VisitTarget" t ON t."visitId"=v."id"
-        WHERE v."companyId"=${c} AND v."teamIdAtVisit"=${teamId}
+        WHERE v."companyId"=${c} ${teamCondition}
           AND v."visitDate">=${from} AND v."visitDate"<=${to}
         GROUP BY v."repId"`,
-      prisma.user.findMany({where:teamRepCriteria(req.user),
+      prisma.user.findMany({where:rosterWhere,
         select:{id:true,name:true,dailyTarget:true},orderBy:{name:'asc'}}),
       prisma.visitProduct.groupBy({
         by:['productId'],where:{visit:where},

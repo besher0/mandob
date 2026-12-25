@@ -54,7 +54,7 @@ test('company dialogs and representative filters close on Escape',()=>{
   assert.match(app,/useCloseOnEscape\(filterOpen,\(\)=>setFilterOpen\(false\)\)/);
   assert.match(app,/role="dialog" aria-modal="true" aria-label=\{title\}/);
   assert.match(detail,/\.company-legacy-shell \.company-modal-backdrop/);
-  assert.match(detail,/\.manager-legacy-shell \.manager-inline-modal \.modal/);
+  assert.match(detail,/:is\(\.manager-legacy-shell,\.company-manager-parity\) \.manager-inline-modal \.modal/);
 });
 test('admin company creation keeps two secured backend writes',()=>{
   assert.match(app,/post\('\/companies',\{name:val\(fd,'name'\)\}\)/);

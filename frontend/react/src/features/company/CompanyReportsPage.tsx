@@ -5,10 +5,9 @@ import type {Any} from '../../lib/legacyTypes';
 import {typeLabels} from '../../lib/appHelpers';
 import {today} from '../../lib/formValues';
 import {useData} from '../../lib/dataHooks';
-import {SubmittedRepReports} from '../reports/RepReports';
+import {ThemeIcon} from '../../ManagerDashboardThemeIcon';
 import {CompanyLegacyHead,companyWeekBounds,companyMonthBounds,companyCity} from './CompanyUi';
 import {CompanyModal} from './CompanyModal';
-import {Records} from '../records/Records';
 import {WeeklyVisits} from '../reports/WeeklyVisits';
 
 function companyPrintReport(title:string,subtitle:string,content:string){
@@ -24,18 +23,20 @@ function companyPrintReport(title:string,subtitle:string,content:string){
   popup.document.close();
 }
 
-function CompanyReportsPage({refresh,user}:Any){
-  const [governorate,setGovernorate]=useState('all');
+function CompanyReportsPage({refresh,user,initialGovernorate='all'}:Any){
+  const [governorate,setGovernorate]=useState(initialGovernorate);
   const [teamId,setTeamId]=useState('all');
   const [period,setPeriod]=useState<'cycle'|'week'|'month'>('cycle');
-  const [extras,setExtras]=useState<'submitted'|'leaves'|'weekly'|null>(null);
+  const [extras,setExtras]=useState<'weekly'|null>(null);
   const {data:settings,error:settingsError}=useData('/settings',refresh);
   const {data:areas,error:areasError}=useData('/areas',refresh);
   const {data:teams,error:teamsError}=useData('/teams',refresh);
   const {data:users,error:usersError}=useData('/users',refresh);
-  const {data:analyticsSummary,error:analyticsError}=useData('/analytics/summary',refresh);
+  const {data:analyticsSummary,error:analyticsError}=useData(
+    '/analytics/summary?period='+period+'&onDate='+today()+
+    (teamId==='all'?'':'&teamId='+encodeURIComponent(teamId)),refresh);
   const frequency=analyticsSummary?.frequency,coverage=analyticsSummary?.coverage;
-  const frequencyError=analyticsError,coverageError=analyticsError;
+
   const bounds=period==='week'?companyWeekBounds():period==='month'?companyMonthBounds():{
     from:settings?.cycleStart?.slice(0,10)||today().slice(0,8)+'01',
     to:settings?.cycleEnd?.slice(0,10)||today()
@@ -63,22 +64,23 @@ function CompanyReportsPage({refresh,user}:Any){
     if(governorate!=='all'&&companyCity(areaById.get(row.areaId))!==governorate)return false;
     return true;
   });
-  const coverageTarget=coverageRows.reduce((sum:number,row:Any)=>sum+(Number(row.target)||0),0);
-  const coverageDone=coverageRows.reduce((sum:number,row:Any)=>sum+Math.min(Number(row.done)||0,Number(row.target)||0),0);
+  const totals=governorate==='all'?(coverage?.teamTotals||[]):coverageRows;
+  const coverageTarget=totals.reduce((sum:number,row:Any)=>sum+(Number(row.target)||0),0);
+  const coverageDone=totals.reduce((sum:number,row:Any)=>sum+Math.min(Number(row.done)||0,Number(row.target)||0),0);
   const coveragePct=coverageTarget?Math.min(100,Math.round(coverageDone/coverageTarget*100)):0;
   const repRows=(frequency?.personalItems||[]).filter((row:Any)=>
     (teamId==='all'||row.teamId===teamId)&&(governorate==='all'||eligibleRepIds.has(row.repId)));
   const visitTargets=filteredVisits.reduce((sum:number,row:Any)=>sum+(row.targetDetails?.length||0),0);
   const reports=[
-    {id:'coverage',icon:'%',title:'تقرير التغطية',desc:'التغطية حسب المحافظة والفريق والمنطقة والمندوب',
+    {id:'coverage',icon:'target',title:'تقرير التغطية',desc:'التغطية حسب المحافظة والفريق والمنطقة والمندوب',
       meta:coveragePct+'%'},
-    {id:'visits',icon:'✓',title:'تقرير الزيارات',desc:'تفاصيل الزيارات المنفذة خلال الفترة',
+    {id:'visits',icon:'tours',title:'تقرير الزيارات',desc:'تفاصيل الزيارات المنفذة خلال الفترة',
       meta:visitTargets+' زيارة'},
-    {id:'reps',icon:'👤',title:'تقرير أداء المندوبين',desc:'أداء كل مندوب ونسبة تحقيق أهدافه الفردية',
+    {id:'reps',icon:'team',title:'تقرير أداء المندوبين',desc:'أداء كل مندوب ونسبة تحقيق أهدافه الفردية',
       meta:eligibleReps.filter((row:Any)=>teamId==='all'||row.teamId===teamId).length+' مندوباً'},
-    {id:'teams',icon:'RX',title:'تقرير أداء الفرق',desc:'مقارنة أداء الفرق ومدراء الفرق ضمن الشركة',
+    {id:'teams',icon:'teams',title:'تقرير أداء الفرق',desc:'مقارنة أداء الفرق ومدراء الفرق ضمن الشركة',
       meta:teamRows.length+' فرق'},
-    {id:'areas',icon:'◎',title:'تقرير المناطق',desc:'التغطية والزيارات والأهداف حسب المناطق',
+    {id:'areas',icon:'areas',title:'تقرير المناطق',desc:'التغطية والزيارات والأهداف حسب المناطق',
       meta:new Set(coverageRows.map((row:Any)=>row.areaId)).size+' منطقة'}
   ];
   function printReport(id:string){
@@ -134,13 +136,9 @@ function CompanyReportsPage({refresh,user}:Any){
     companyPrintReport('تقرير المناطق',bounds.from+' — '+bounds.to,
       '<table><thead><tr><th>المنطقة</th><th>المنجز / المطلوب</th><th>التغطية</th></tr></thead><tbody>'+rows+'</tbody></table>');
   }
-  const errors=[settingsError,areasError,teamsError,usersError,coverageError,frequencyError,visitError].filter(Boolean);
+  const errors=[settingsError,areasError,teamsError,usersError,analyticsError,visitError].filter(Boolean);
   return <div className="company-reports-page company-reports-legacy">
-    <CompanyLegacyHead title="التقارير" subtitle="عرض وتصدير تقارير الأداء والزيارات والتغطية"
-      actions={<div className="company-report-extra-actions">
-        <button className="outline-button" type="button" onClick={()=>setExtras('submitted')}>تقارير المندوبين</button>
-        <button className="outline-button" type="button" onClick={()=>setExtras('leaves')}>طلبات الإجازة</button>
-      </div>}/>
+    <CompanyLegacyHead title="تقارير الأداء والتغطية" subtitle="اختر التقرير والفترة لتصدير ملف PDF"/>
     {errors.length>0&&<Notice kind="error">{errors[0]}</Notice>}
     <div className="report-filters">
       <label className="report-filter-field"><span>المحافظة</span><select value={governorate}
@@ -155,7 +153,7 @@ function CompanyReportsPage({refresh,user}:Any){
         <option value="month">هذا الشهر</option></select></label>
     </div>
     <div className="reports-list">{reports.map(report=>
-      <article className="report-card" key={report.id}><div className="report-card-icon">{report.icon}</div>
+      <article className="report-card" key={report.id}><div className="report-card-icon"><ThemeIcon name={report.icon} size={21}/></div>
         <div className="report-card-content"><strong>{report.title}</strong><p>{report.desc}</p>
           <span className="report-card-meta">{report.meta}</span></div>
         <button className="report-export-button" type="button" onClick={()=>printReport(report.id)}>
@@ -164,11 +162,8 @@ function CompanyReportsPage({refresh,user}:Any){
       <button className="text-button" type="button" onClick={()=>setExtras('weekly')}>أداة الزيارات الأسبوعية للمندوبين</button>
       
     </div>
-    <CompanyModal open={extras!==null}
-      title={extras==='submitted'?'تقارير المندوبين المرسلة':extras==='leaves'?'طلبات الإجازة':'الزيارات الأسبوعية'}
- onClose={()=>setExtras(null)} wide>
-      <div className="company-embedded-v2">{extras==='submitted'?<SubmittedRepReports refresh={refresh}/>:
-        extras==='leaves'?<Records kind="leaves" refresh={refresh} user={user}/>:<WeeklyVisits refresh={refresh} user={user}/>}</div>
+    <CompanyModal open={extras!==null} title="الزيارات الأسبوعية" onClose={()=>setExtras(null)} wide>
+      <div className="company-embedded-v2"><WeeklyVisits refresh={refresh} user={user}/></div>
     </CompanyModal>
   </div>;
 }

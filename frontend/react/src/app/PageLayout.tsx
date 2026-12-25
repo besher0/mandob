@@ -43,15 +43,8 @@ function PageLayout({user,revision,onLogout,onRefresh}:Any){
     user.role==='TEAM_MANAGER'?menu.filter(([key]:[string,string])=>key!=='area-coverage'):
     user.role==='COMPANY_ADMIN'?menu.filter(([key]:[string,string])=>
       ['dashboard','governorates','teams','users','areas','doctors','pharmacies','hospitals',
-        'coverage','sales','cycles','settings','access','products','visits','reports','leaves'].includes(key)):menu;
-  const managerIcons:Record<string,string>={
-    dashboard:'⌂',users:'♙',teams:'▦',areas:'▤',doctors:'♙',pharmacies:'✚',hospitals:'▤',
-    visits:'⊙',leaves:'☼',reports:'▥',frequency:'◴',products:'▣',settings:'⚙','area-coverage':'◎'
-  };
-  const companyIcons:Record<string,string>={
-    dashboard:'⌂',governorates:'▦',teams:'▦',users:'♙',areas:'▤',doctors:'♙',pharmacies:'✚',
-    hospitals:'▤',coverage:'◔',sales:'▣',cycles:'◴',settings:'⚙',access:'♙',products:'▣',visits:'⊙',reports:'▥',leaves:'☼'
-  };
+        'sales','cycles','settings','access','products','visits','reports','leaves','frequency'].includes(key)):menu;
+  const productManager=user.role==='PRODUCT_MANAGER';
   if(user.role==='SALES_MANAGER')return <div className="sales-manager-shell" dir="rtl">
     <aside className="sales-manager-sidebar">
       <div className="sales-manager-brand"><span className="sales-manager-logo">i</span><div><strong>idm</strong><small>إدارة المبيعات</small></div></div>
@@ -78,7 +71,7 @@ function PageLayout({user,revision,onLogout,onRefresh}:Any){
         <nav className="sidebar-nav">{visibleMenu.map(([key,label])=>
           <button key={key} className={'nav-item '+(section===key?'active':'')} type="button"
             onClick={()=>navigateTo(key)}>
-            <span className="nav-icon">{companyIcons[key]||'•'}</span><span>{label}</span>
+            <span className="nav-icon"><ManagerThemeIcon name={key} size={21}/></span><span>{label}</span>
           </button>)}</nav>
         <div className="sidebar-bottom">
           <div className="manager-profile"><div className="manager-avatar">{managerInitials(user.name)}</div>
@@ -93,8 +86,8 @@ function PageLayout({user,revision,onLogout,onRefresh}:Any){
             section==='governorates'?'متابعة وإدارة أداء الشركة حسب المحافظة':
             section==='teams'?'إدارة الفرق ومدراء الفرق':
             section==='users'?'إدارة مندوبي الشركة':
-            section==='areas'?'إدارة المناطق ومجموعاتها':
-            section==='coverage'?'متابعة التغطية حسب الفريق والمنطقة':
+            section==='areas'?'تغطية المناطق وإدارة المجموعات':
+            section==='frequency'?'أداء الشركة والفرق خلال الفترة المحددة':
             section==='sales'?'إدارة طلبات المبيعات والوكلاء ومراجعة الطلبات':
             section==='doctors'?'إدارة أطباء المحافظة':
             section==='pharmacies'?'إدارة صيدليات المحافظة':
@@ -108,15 +101,15 @@ function PageLayout({user,revision,onLogout,onRefresh}:Any){
             'إعدادات العمل الخاصة بالشركة'}</p></div>
           <div className="topbar-actions">
             <button className="responsive-logout" type="button" onClick={onLogout} aria-label="تسجيل الخروج">تسجيل الخروج</button>
-            <label className="governorate-filter"><span>المحافظة</span>
+            {section!=='frequency'&&<label className="governorate-filter"><span>المحافظة</span>
               <select value={companyGovernorate} onChange={e=>{const next=e.target.value;setCompanyGovernorate(next);
                 if(section==='governorates'&&next==='all')navigateTo('governorates');}}>
                 <option value="all">كل المحافظات</option>
                 {governorates.map(city=><option key={city} value={city}>{city}</option>)}
-              </select></label>
+              </select></label>}
             <div className="company-cycle-pill"><span>السايكل</span>
               <b>{cycleStart&&cycleEnd?cycleStart+' — '+cycleEnd:'غير محدد'}</b></div>
-            <button className="notification-button" type="button" onClick={onRefresh} title="تحديث البيانات">↻</button>
+            <button className="notification-button" type="button" onClick={onRefresh} title="تحديث البيانات"><ManagerThemeIcon name="cycles" size={19}/></button>
           </div>
         </header>
         <div className="company-content">
@@ -126,7 +119,7 @@ function PageLayout({user,revision,onLogout,onRefresh}:Any){
       <nav className="company-mobile-nav" aria-label="تنقل مدير الشركة">
         {visibleMenu.map(([key,label]:[string,string])=><button key={key} type="button"
           className={section===key?'active':''} onClick={()=>navigateTo(key)}>
-          <span>{companyIcons[key]||'•'}</span><small>{label}</small>
+          <span><ManagerThemeIcon name={key} size={21}/></span><small>{label}</small>
         </button>)}
       </nav>
     </div>;
@@ -156,8 +149,7 @@ function PageLayout({user,revision,onLogout,onRefresh}:Any){
         <div className="menu">{visibleMenu.map(([key,label])=><button key={key} type="button"
           className={section===key?'active':''} onClick={()=>navigateTo(key)}>
           <span><span className="manager-menu-icon" aria-hidden="true">
-            <ManagerThemeIcon name={({users:'team',visits:'tours',frequency:'analytics',
-              'area-coverage':'areas'} as Record<string,string>)[key]||key} size={21}/>
+            <ManagerThemeIcon name={key} size={21}/>
           </span><b>{label}</b></span>
           {countFor(key)!==undefined&&<span className="count">{countFor(key)}</span>}
         </button>)}</div>
@@ -177,7 +169,7 @@ function PageLayout({user,revision,onLogout,onRefresh}:Any){
             <button className="responsive-logout" type="button" onClick={onLogout} aria-label="تسجيل الخروج">تسجيل الخروج</button>
             <button className="icon-btn" type="button" aria-label="طلبات الإجازة المعلقة"
               onClick={()=>navigateTo('leaves')} title="طلبات تحتاج قرارك">
-              🔔 {managerDashboard?.pendingLeaves?
+              <ManagerThemeIcon name="bell" size={21}/> {managerDashboard?.pendingLeaves?
                 <span className="manager-notification-count">{managerDashboard.pendingLeaves}</span>:null}
             </button>
             <button className="manager-top-refresh" type="button" onClick={onRefresh}>↻ تحديث</button>
@@ -187,34 +179,28 @@ function PageLayout({user,revision,onLogout,onRefresh}:Any){
       </main>
       <nav className="mobile-nav" aria-label="التنقل الرئيسي لمدير الفريق">
         {[
-          ['dashboard','▦','الرئيسية'],['users','👥','المندوبين'],
-          ['reports','📄','التقارير'],['frequency','📊','التحليلات']
-        ].map(([key,icon,label])=><button key={key} type="button"
+          ['dashboard','الرئيسية'],['users','المندوبين'],
+          ['reports','التقارير'],['frequency','التحليلات']
+        ].map(([key,label])=><button key={key} type="button"
           className={section===key?'active':''} onClick={()=>navigateTo(key)}>
-          <span>{icon}</span><small>{label}</small>
+          <span><ManagerThemeIcon name={key} size={21}/></span><small>{label}</small>
         </button>)}
       </nav>
     </div>;
   }
-  const layoutClass=user.role==='REP'?'layout rep-layout':
-    user.role==='TEAM_MANAGER'?'layout manager-layout':
-    user.role==='SALES_MANAGER'?'layout company-legacy-shell':'layout admin-v2-shell';
-  return <div className={layoutClass}>
+  const layoutClass=user.role==='REP'?'layout rep-layout':'layout admin-v2-shell';
+  return <div className={layoutClass+(productManager?' product-manager-shell':'')}>
     <aside className="sidebar"><div className="brand">
       <span className="brand-symbol">i</span>
-      <div><strong>{user.role==='TEAM_MANAGER'?'idm':'idm'}</strong>
-        <small>{user.role==='TEAM_MANAGER'?'إدارة فريق المندوبين':user.role==='REP'?'Medical Representatives':labels[user.role]}</small></div></div>
+      <div><strong>idm</strong>
+        <small>{user.role==='REP'?'Medical Representatives':labels[user.role]}</small></div></div>
       <div className="side-label">القائمة الرئيسية</div>
       <nav>{visibleMenu.map(([key,label])=><button key={key} type="button" className={section===key?'active':''}
         onClick={()=>navigateTo(key)}>
-        {user.role==='TEAM_MANAGER'&&<span className="manager-nav-icon" aria-hidden="true">{managerIcons[key]||'•'}</span>}
-        {user.role!=='REP'&&<span className="admin-nav-icon" aria-hidden="true">▣</span>}
+        {user.role!=='REP'&&<span className="admin-nav-icon" aria-hidden="true">{productManager?<ManagerThemeIcon name={key==='dashboard'?'send':key} size={21}/>:'▣'}</span>}
         <span>{label}</span>
       </button>)}</nav>
       <div className="side-footer">
-        {user.role==='TEAM_MANAGER'&&<span className="manager-footer-avatar">
-          {user.name.split(/\s+/).filter(Boolean).slice(0,2).map((x:string)=>x[0]).join('')||'م'}
-        </span>}
         <div className="side-user-copy"><strong>{user.name}</strong><small>{labels[user.role]}</small></div>
         <button type="button" className="btn outline" onClick={onLogout}>تسجيل الخروج</button>
       </div>
@@ -224,7 +210,7 @@ function PageLayout({user,revision,onLogout,onRefresh}:Any){
         <div className="rep-header-brand">
           <span className="rep-header-logo" aria-hidden="true">i</span>
           <span className="rep-header-copy"><strong>idm</strong>
-            <small>{section==='dashboard'?'المساعد اليومي':title}</small></span>
+            <small>{title}</small></span>
         </div>
         <div className="rep-header-notifications">
           <button type="button" className="rep-header-bell" aria-label="عرض التنبيهات المهمة"
@@ -238,10 +224,12 @@ function PageLayout({user,revision,onLogout,onRefresh}:Any){
           </div>}
         </div>
       </header>:<header className="topbar"><div>
-        <h1>{title}</h1><p>نظام متابعة المندوبين والفرق الطبية</p></div>
+        <h1>{title}</h1><p>{productManager?user.name:'نظام متابعة المندوبين والفرق الطبية'}</p></div>
         <div className="top-actions">
           <button className="responsive-logout" type="button" onClick={onLogout} aria-label="تسجيل الخروج">تسجيل الخروج</button>
-            <button className="admin-top-refresh" type="button" onClick={onRefresh}>↻ تحديث</button>
+          <button className="admin-top-refresh" type="button" onClick={onRefresh} aria-label="تحديث البيانات">
+            {productManager?<ManagerThemeIcon name="cycles" size={19}/>:'↻ تحديث'}
+          </button>
           <span className="avatar">{user.name.slice(0,1)}</span>
         </div>
       </header>}

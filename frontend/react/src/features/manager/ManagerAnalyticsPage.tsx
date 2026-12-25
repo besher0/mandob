@@ -1,32 +1,37 @@
+import './manager-workspace.css';
 import React,{useState} from 'react';
 import {Notice,Empty} from '../../components/FormPrimitives';
 import {downloadFile} from '../../utils/downloadFile.mjs';
 import type {Any} from '../../lib/legacyTypes';
 import {typeLabels} from '../../lib/appHelpers';
-import {api} from '../../lib/appData';
+import {buildCompanyAreaStats} from '../../companyAreaCoverage.mjs';
 import {today} from '../../lib/formValues';
 import {useData} from '../../lib/dataHooks';
 import {ManagerLegacyHead} from './ManagerUi';
 
 function LegacyManagerAnalyticsPage({refresh,user}:Any){
+  const company=user.role==='COMPANY_ADMIN';
+  const [teamId,setTeamId]=useState('');
+  const {data:teams,error:teamsError}=useData(company?'/teams':null,refresh);
+  const scopeId=company?teamId:user.teamId;
   const [period,setPeriod]=useState<'cycle'|'week'|'month'>('cycle');
-  const periodQuery='?period='+encodeURIComponent(period)+'&onDate='+today();
+  const periodQuery='?period='+encodeURIComponent(period)+'&onDate='+today()+
+    (company&&teamId?'&teamId='+encodeURIComponent(teamId):'');
   const {data:analyticsSummary,error:analyticsError}=useData(
     '/analytics/summary'+periodQuery,refresh);
   const frequency=analyticsSummary?.frequency,coverage=analyticsSummary?.coverage;
-  const frequencyError=analyticsError,coverageError=analyticsError;
   const {data:distribution,error:distributionError}=useData(
     '/manager/visit-distribution'+periodQuery,refresh);
   const [busy,setBusy]=useState(false),[downloadError,setDownloadError]=useState('');
-  const rows=(frequency?.items||[]).filter((row:Any)=>!user.teamId||row.teamId===user.teamId);
+  const rows=(frequency?.items||[]).filter((row:Any)=>!scopeId||row.teamId===scopeId);
   const target=rows.reduce((sum:number,row:Any)=>sum+(Number(row.target)||0),0);
   const done=rows.reduce((sum:number,row:Any)=>sum+
     Math.min(Number(row.done)||0,Number(row.target)||0),0);
   const plan=target?Math.min(100,Math.round(done/target*100)):0;
   // Use real all-history target visits for each rep, not only explicit goals.
   const reps=distribution?.byRep||[];
-  const areaRows=(coverage?.areas||[]).filter((row:Any)=>!user.teamId||
-    row.groupKey==='team:'+user.teamId);
+  const areaRows=company&&!teamId?buildCompanyAreaStats([],coverage?.areas||[]):
+    (coverage?.areas||[]).filter((row:Any)=>row.groupKey==='team:'+scopeId);
   const typeCounts:Record<string,number>=distribution?.byType||
     {DOCTOR:0,PHARMACY:0,HOSPITAL:0};
   const totalVisits=Object.values(typeCounts).reduce((a:number,b:number)=>a+b,0);
@@ -36,15 +41,21 @@ function LegacyManagerAnalyticsPage({refresh,user}:Any){
       await downloadFile('/api/analytics/frequency.xlsx'+periodQuery,'idm-team-analytics.xlsx','تعذر تصدير التحليلات');
     }catch(e:Any){setDownloadError(e.message);}finally{setBusy(false);}
   }
-  const errors=[frequencyError,coverageError,distributionError].filter(Boolean);
-  return <div className="manager-legacy-page">
+  const errors=[teamsError,analyticsError,distributionError].filter(Boolean);
+  return <div className="manager-legacy-page analytics-workspace">
     <ManagerLegacyHead title="التحليلات"
-      subtitle="قراءة أداء الفريق والتغطية خلال الدورة"
+      subtitle={company&&!teamId?'ملخص أداء الشركة':'أداء الفريق والتغطية'}
       actions={<button className="btn" type="button" disabled={busy}
         onClick={exportExcel}>{busy?'جارٍ التصدير...':'تصدير Excel'}</button>}/>
     {errors.length>0&&<Notice kind="error">{errors[0]}</Notice>}
     {downloadError&&<Notice kind="error">{downloadError}</Notice>}
     <div className="manager-analytics-period-toolbar">
+      {company&&<label className="field">الفريق
+        <select value={teamId} onChange={event=>setTeamId(event.target.value)}>
+          <option value="">كل الفرق</option>
+          {(teams||[]).map((team:Any)=><option key={team.id} value={team.id}>{team.name}</option>)}
+        </select>
+      </label>}
       <label className="field">الفترة
         <select value={period} onChange={e=>
           setPeriod(e.target.value as 'cycle'|'week'|'month')}>
@@ -57,6 +68,8 @@ function LegacyManagerAnalyticsPage({refresh,user}:Any){
       <small className="muted">الزيارات تخص الفترة المحددة، أما هدف تغطية الأطباء
         فهو هدف السايكل المعتمد.</small>
     </div>
+    {!analyticsSummary||!distribution?(!errors.length&&<Empty text="جارٍ تحميل التحليلات..."/>):
+      distribution.from>distribution.to?<Empty text="الفترة المختارة خارج السايكل الحالي"/>:
     <div className="analytics-grid manager-analytics-grid">
       <div className="card section manager-analytics-card"><div className="section-head">
         <h3>تحقيق الخطة</h3></div>
@@ -80,7 +93,7 @@ function LegacyManagerAnalyticsPage({refresh,user}:Any){
           return <div className="product-row" key={rep.id}><b>{rep.name}</b>
             <div className="progress"><i style={{width:percent+'%'}}/></div>
             <strong>{percent}%</strong></div>})}
-        {!reps.length&&<Empty text="لا يوجد مندوبون في الفريق"/>}
+        {!reps.length&&<Empty text="لا يوجد مندوبون"/>}
       </div>
       <div className="card section manager-analytics-card"><div className="section-head">
         <h3>تغطية المناطق</h3></div>
@@ -91,16 +104,15 @@ function LegacyManagerAnalyticsPage({refresh,user}:Any){
       </div>
       <div className="card section manager-analytics-card"><div className="section-head">
         <h3>أداء المنتجات</h3></div>
-        <p className="muted">عدد مرات ترويج كل صنف ضمن جولات الفريق في الفترة المحددة.</p>
+        <p className="muted">عدد مرات ترويج كل صنف خلال الفترة المحددة.</p>
         {(distribution?.byProduct||[]).map((product:Any)=>
-          <div className="product-row" key={product.id}>
+          <div className="product-row promotion-row" key={product.id}>
             <b>{product.name}</b>
             <span>{product.promotions} ترويج • {product.quantity} كمية</span>
           </div>)}
-        {!distribution&&!distributionError&&<Empty text="جارٍ تحميل أداء المنتجات..."/>}
         {distribution&&!distribution.byProduct?.length&&<Empty text="لا يوجد ترويج أصناف خلال الفترة المحددة"/>}
       </div>
-    </div>
+    </div>}
   </div>;
 }
 

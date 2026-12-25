@@ -1,3 +1,4 @@
+import {ThemeIcon} from '../../ManagerDashboardThemeIcon';
 import React,{useState} from 'react';
 import {Navigate,useSearchParams} from 'react-router-dom';
 import {Section,Notice,Empty,TextInput,Form} from '../../components/FormPrimitives';
@@ -136,7 +137,7 @@ function CompanySettingsPage({refresh,done,user}:Any){
     </nav>}
     {data&&<form id={formId} className="settings-layout" onSubmit={submit}>
       <section className="settings-card" id="company-cycle-coverage"><div className="settings-card-heading">
-        <div className="settings-icon">★</div>
+        <div className="settings-icon"><ThemeIcon name="target" size={21}/></div>
         <div><h3>الخطة والأصناف</h3><p>الهدف المطلوب لأطباء A والتعليمات الافتراضية للمندوبين</p></div>
       </div>
         <div className="settings-fields">
@@ -148,7 +149,7 @@ function CompanySettingsPage({refresh,done,user}:Any){
         </div>
       </section>
       <section className="settings-card" id="company-general-instructions">
-        <div className="settings-card-heading"><div className="settings-icon">✎</div>
+        <div className="settings-card-heading"><div className="settings-icon"><ThemeIcon name="edit" size={21}/></div>
           <div><h3>تعليمات المدير</h3><p>التعليمات الافتراضية التي تظهر للمندوبين</p></div>
         </div>
         <div className="settings-fields">
@@ -159,12 +160,12 @@ function CompanySettingsPage({refresh,done,user}:Any){
           </label>
         </div>
       </section>
-      <section className="settings-card" id="company-rep-defaults"><div className="settings-card-heading"><div className="settings-icon">⌁</div>
+      <section className="settings-card" id="company-rep-defaults"><div className="settings-card-heading"><div className="settings-icon"><ThemeIcon name="team" size={21}/></div>
         <div><h3>إعدادات المندوبين الافتراضية</h3><p>القيم التي يتم اعتمادها عند إدارة حسابات المندوبين</p></div></div>
         <div className="settings-fields two-columns">
           <label className="settings-field"><span>الهدف اليومي الافتراضي</span>
             <div className="input-with-unit"><input value="8" disabled/><span>زيارات / يوم</span></div>
-            <small>حالياً القيمة الافتراضية ثابتة في النظام؛ تعديل كل مندوب متاح من صفحة الفرق والمندوبون.</small></label>
+            <small>يمكن تعديل رصيد كل مندوب من صفحة المندوبين.</small></label>
           <label className="settings-field"><span>رصيد الإجازات السنوي</span>
             <div className="input-with-unit"><input name="annualLeaveBalance" type="number" min="0" max="365"
               defaultValue={data.annualLeaveBalance}/><span>يوم</span></div></label>

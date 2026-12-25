@@ -328,6 +328,17 @@ try{
           }
           await page.goto(url,{waitUntil:'domcontentloaded',timeout:20000});
           await page.waitForTimeout(role==='REP'?450:220);
+          // Lazy routes can finish mounting after the navigation shell is visible.
+          // Capture the loaded page and keep the filter, card and count assertions below.
+          if(role==='TEAM_MANAGER'&&section==='doctors')
+            await page.locator('.manager-toolbar select[aria-label="التصنيف"]').waitFor();
+          if(role==='TEAM_MANAGER'&&section==='teams')
+            await page.locator('.manager-v2-team-card').first().waitFor();
+          if(role==='COMPANY_ADMIN'&&section==='settings')
+            await page.locator('#company-settings-editor summary').waitFor();
+          if(role==='COMPANY_ADMIN'&&section==='cycles')
+            await page.locator('.company-cycle-overview-table tbody tr').first().waitFor();
+
           if(role==='COMPANY_ADMIN'&&['doctors','pharmacies','hospitals'].includes(section)){
             const first=page.locator('.company-manager-parity tbody tr').filter({hasText:'جهة أولى'});
             await first.waitFor();

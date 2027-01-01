@@ -2,7 +2,7 @@
 const {prisma,HttpError,requireRole,companyId,scope,asDate,safeInt}=require('../auth');
 const {listVisit,include:visitInclude}=require('../visit-service');
 const {managerActivityWindow}=require('../manager-activity-window');
-const {periodWindow,companyAnalyticsTeam}=require('../analytics-service');
+const {periodWindow,companyAnalyticsTeam,getFrequency}=require('../analytics-service');
 const {validId,formatDate}=require('../route-helpers');
 const {cycleBounds}=require('../doctor-goal-service');
 const {workingDaysWithin}=require('../domain');
@@ -12,6 +12,71 @@ const {Prisma}=require('@prisma/client');
 const {MANAGEMENT,grade}=require('../route-policy');
 
 function registerManagerAnalyticsRoutes(route){
+  route('get','/api/company/teams/:id/cycle-details',async(req,res)=>{
+    requireRole(req.user,['COMPANY_ADMIN']);
+    const c=companyId(req.user),id=validId(req.params.id);
+    await companyAnalyticsTeam(req.user,id);
+    const settings=await prisma.companySettings.findUnique({where:{companyId:c}});
+    const cycle=cycleBounds(settings);
+    const from=req.query.from===undefined?cycle.start:asDate(req.query.from);
+    const to=req.query.to===undefined?cycle.end:asDate(req.query.to);
+    if(from>to||from<cycle.start||to>cycle.end)
+      throw new HttpError(400,'اختر فترة صحيحة ضمن السايكل الحالي');
+    const visitWhere={companyId:c,teamIdAtVisit:id,visitDate:{gte:from,lte:to}};
+    const cycleVisits={companyId:c,teamIdAtVisit:id,visitDate:{gte:cycle.start,lte:cycle.end}};
+    const areaScope={companyId:c,repAreas:{some:{rep:{companyId:c,role:'REP',teamId:id}}}};
+    const [frequency,pharmacies,hospitals]=await Promise.all([
+      getFrequency(req.user,{teamId:id,range:{start:from,end:to}}),
+      prisma.pharmacy.findMany({where:{companyId:c,OR:[
+        {active:true,area:areaScope},{targets:{some:{visit:cycleVisits}}}]},
+        include:{area:{select:{id:true,name:true}}},orderBy:{name:'asc'},take:5001}),
+      prisma.hospital.findMany({where:{companyId:c,OR:[
+        {active:true,area:areaScope},{targets:{some:{visit:cycleVisits}}}]},
+        include:{area:{select:{id:true,name:true}}},orderBy:{name:'asc'},take:5001})
+    ]);
+    if(pharmacies.length>5000||hospitals.length>5000)
+      throw new HttpError(413,'عدد الجهات كبير جداً');
+    // Keep the cycle's assigned and historical doctors visible even when the
+    // selected interval contains no visits for them.
+    if(from.getTime()!==cycle.start.getTime()||to.getTime()!==cycle.end.getTime()){
+      const full=await getFrequency(req.user,{teamId:id});
+      const selected=new Map(frequency.items.map(row=>[row.id,row]));
+      frequency.items=full.items.map(row=>selected.get(row.id)||{
+        ...row,done:0,lastVisit:null,coverage:0
+      });
+    }
+    const counts=new Map();
+    let cursor;
+    for(;;){
+      const page=await prisma.visitTarget.findMany({where:{visit:visitWhere,
+        OR:[{pharmacyId:{not:null}},{hospitalId:{not:null}}]},
+        select:{id:true,pharmacyId:true,hospitalId:true,visit:{select:{visitDate:true}}},
+        orderBy:{id:'asc'},take:500,...(cursor?{cursor:{id:cursor},skip:1}:{})});
+      for(const row of page){
+        const key=row.pharmacyId?'PHARMACY:'+row.pharmacyId:'HOSPITAL:'+row.hospitalId;
+        const old=counts.get(key)||{done:0,lastVisit:null};
+        const date=formatDate(row.visit.visitDate);
+        counts.set(key,{done:old.done+1,lastVisit:date>(old.lastVisit||'')?date:old.lastVisit});
+      }
+      if(page.length<500)break;
+      cursor=page.at(-1).id;
+      if(counts.size>10000)throw new HttpError(413,'عدد الجهات كبير جداً');
+    }
+    const build=(row,type)=>{
+      const key=type+':'+row.id,{done=0,lastVisit=null}=counts.get(key)||{};
+      const requiredVisits=Math.max(0,row.target);
+      return {key,id:row.id,type,name:row.name,repId:'',repName:'الفريق',
+        teamId:id,teamName:'',classCode:row.grade||row.category||'—',specialtyId:null,
+        specialties:[row.kind||row.specialty||''],areas:[row.area],requiredVisits,
+        completedVisits:done,remainingVisits:Math.max(0,requiredVisits-done),
+        coverage:requiredVisits?Math.min(100,Math.round(done/requiredVisits*100)):0,
+        progressStatus:done===0?'UNVISITED':done>=requiredVisits?'COMPLETE':'INCOMPLETE',lastVisit};
+    };
+    res.json({cycle:{start:formatDate(cycle.start),end:formatDate(cycle.end)},
+      frequency,otherTargets:[...pharmacies.map(p=>build(p,'PHARMACY')),
+        ...hospitals.map(h=>build(h,'HOSPITAL'))]});
+  });
+
   // Per-representative area performance follows the recorded area of each
   // visit target. Moving a doctor/rep later never rewrites old attribution.
   route('get','/api/manager/areas/:id/performance',async(req,res)=>{

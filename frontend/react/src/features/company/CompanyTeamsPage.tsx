@@ -1,5 +1,4 @@
-import {DoctorCycleDetails} from '../../ManagerRepDetailsV2';
-import {buildTeamCycle} from '../../teamCycle.mjs';
+import {CompanyTeamCyclePanel} from './CompanyTeamCyclePanel';
 import styles from '../../ManagerDashboardV2.module.css';
 import {useEffect,useState} from 'react';
 import {Notice,Empty} from '../../components/FormPrimitives';
@@ -106,7 +105,7 @@ function CompanyTeamsPage({refresh,done,user,governorate,mode='teams'}:Any){
 
   if(cycleTeamId){
     const team=teams?.find((item:Any)=>item.id===cycleTeamId);
-    const {teamCycleTargets,teamCycleSummary}=buildTeamCycle(frequency?.items,team||{id:cycleTeamId});
+
     return <div className="company-manager-parity">
       <div className={'manager-legacy-page manager-v2-team-detail-page '+styles.dashboardScope}>
         <button type="button" className="btn secondary manager-v2-team-back"
@@ -119,15 +118,11 @@ function CompanyTeamsPage({refresh,done,user,governorate,mode='teams'}:Any){
             </div>
             <div className={styles.kpis} aria-label="ملخص أداء الفريق">
               {[[reps.filter((rep:Any)=>rep.teamId===team.id).length,'المندوبون'],
-                [teamCoverage(team.id)+'%','التغطية'],[teamCycleSummary.uniqueDoctors,'الأطباء']]
+                [teamCoverage(team.id)+'%','التغطية'],[(frequency?.items||[]).filter((row:Any)=>row.teamId===team.id).length,'الأطباء']]
                 .map(([value,label])=><div key={label} className={styles.card+' '+styles.kpi}>
                   <strong>{value}</strong><span>{label}</span></div>)}
             </div>
-            <section className="manager-v2-team-cycle-panel">
-              <DoctorCycleDetails key={team.id} scope="team" items={teamCycleTargets}
-                model={{cycle:{start:frequency.cycleStart||'—',end:frequency.cycleEnd||'—'},
-                  doctorProgress:teamCycleSummary}}/>
-            </section>
+            <CompanyTeamCyclePanel key={team.id} team={team} refresh={refresh}/>
           </>}
       </div>
     </div>;

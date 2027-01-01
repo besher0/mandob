@@ -155,8 +155,8 @@ async function getFrequency(user,options={},readCounts=readFrequencyVisitCounts)
   };
   const settings=await prisma.companySettings.findUnique({where:{companyId:c}});
   const {start,end}=cycleBounds(settings);
-  const {start:queryStart,end:queryEnd}=periodWindow(
-    start,end,options.period||'cycle',options.onDate);
+  const {start:queryStart,end:queryEnd}=options.range||
+    periodWindow(start,end,options.period||'cycle',options.onDate);
 
   const periodInfo={
     cycleStart:start.toISOString().slice(0,10),cycleEnd:end.toISOString().slice(0,10),

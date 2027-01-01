@@ -9,6 +9,17 @@ const {checkedPatch,checkedInput}=require('../request-validation');
 const express=require('express');
 const {ADMIN,MANAGEMENT,grade,onlyCompany,auditWrite}=require('../route-policy');
 
+const doctorTextFields=['companyClassification','address','availability','detailedAddress',
+  'nearestPharmacy','responsibleRepresentative','mobile','landline'];
+function doctorText(value){
+  if(value===null||value==='')return null;
+  if(typeof value!=='string'||value.length>1000)throw new HttpError(400,'الحقل النصي غير صالح');
+  return value.trim()||null;
+}
+function doctorTextData(input){
+  return Object.fromEntries(doctorTextFields.filter(key=>input[key]!==undefined)
+    .map(key=>[key,doctorText(input[key])]));
+}
 function registerMedicalRoutes(route,app,wrap){
   // Server-side legacy follow-up filter, applied before pagination. The
   // medical directories must not filter only the current 100 visible rows.
@@ -86,7 +97,7 @@ function registerMedicalRoutes(route,app,wrap){
   });
   route('post','/api/doctors',async(req,res)=>{
     const c=onlyCompany(req,MANAGEMENT);
-    checkedInput(req.body,['areaId','name','specialty','grade','city']);
+    checkedInput(req.body,['areaId','name','specialty','grade','city',...doctorTextFields]);
     const area=await prisma.area.findFirst({where:{id:validId(req.body?.areaId),companyId:c}});
     if(!area)throw new HttpError(400,'منطقة غير تابعة للشركة');
     if(req.user.role==='TEAM_MANAGER'&&!(await prisma.area.findFirst({
@@ -97,6 +108,7 @@ function registerMedicalRoutes(route,app,wrap){
       data:{companyId:c,areaId:area.id,name:requireString(req.body?.name,'name'),
         specialty:requireString(req.body?.specialty,'specialty'),grade:grade(req.body?.grade||'C'),
         city:typeof req.body?.city==='string'?req.body.city.trim():null,
+        ...doctorTextData(req.body),
         doctorAreas:{create:{areaId:area.id}}}
     }));
     res.status(201).json(d);
@@ -116,7 +128,7 @@ function registerMedicalRoutes(route,app,wrap){
   // Edit descriptive medical fields only. Never change area membership, archive status or identity here.
   // Old visits keep their linked Doctor/Pharmacy/Hospital IDs and immutable tour metadata.
   const editableMedical={
-    doctors:{model:'doctor',entity:'DOCTOR',fields:['name','specialty','grade','city']},
+    doctors:{model:'doctor',entity:'DOCTOR',fields:['name','specialty','grade','city',...doctorTextFields]},
     pharmacies:{model:'pharmacy',entity:'PHARMACY',fields:['name','grade','target','kind']},
     hospitals:{model:'hospital',entity:'HOSPITAL',fields:['name','category','specialty','target']}
   };
@@ -126,7 +138,8 @@ function registerMedicalRoutes(route,app,wrap){
       throw new HttpError(400,'بيانات التعديل غير صحيحة');
     for(const key of Object.keys(payload)){
       if(!spec.fields.includes(key))throw new HttpError(400,'الحقل غير مسموح بتعديله: '+key);
-      if(key==='grade')data.grade=grade(payload.grade);
+      if(kind==='doctors'&&doctorTextFields.includes(key))data[key]=doctorText(payload[key]);
+      else if(key==='grade')data.grade=grade(payload.grade);
       else if(key==='target')data.target=safeInt(payload.target,'target',1,100);
       else if(key==='city'){
         if(payload.city===null||payload.city==='')data.city=null;

@@ -1,3 +1,4 @@
+import {DoctorRow,doctorHeaders,doctorTextValues} from '../doctors/DoctorTextFields';
 import React,{useState} from 'react';
 import {Notice,Empty} from '../../components/FormPrimitives';
 import type {Any} from '../../lib/legacyTypes';
@@ -94,7 +95,7 @@ function LegacyManagerMedicalPage({kind,refresh,user,done}:Any){
     const area=val(fd,'areaId'),name=val(fd,'name');
     const body:Any={areaId:area,name};
     if(kind==='doctors'){
-      body.specialty=val(fd,'specialty');body.grade=val(fd,'grade')||'C';
+      Object.assign(body,doctorTextValues(fd));body.specialty=val(fd,'specialty');body.grade=val(fd,'grade')||'C';
       body.city=val(fd,'city')||null;
     }else if(kind==='pharmacies'){
       body.grade=val(fd,'grade')||'A';body.target=Number(val(fd,'target'));
@@ -205,7 +206,9 @@ function LegacyManagerMedicalPage({kind,refresh,user,done}:Any){
         </div>)}</div>
     </details>}
     <div className="card table-card manager-table-card">
-      <table><thead><tr><th>{kind==='doctors'?'الطبيب':kind==='pharmacies'?'الصيدلية':'المشفى / المركز'}</th>
+      {kind==='doctors'?<table><thead><tr>{doctorHeaders.map(h=><th key={h}>{h}</th>)}<th></th></tr></thead>
+      <tbody>{shown.map((item:Any)=><DoctorRow key={item.id} item={item} onOpen={()=>{setSelected(item);setEditing(false)}}/>)}</tbody>
+      </table>:<table><thead><tr><th>{kind==='doctors'?'الطبيب':kind==='pharmacies'?'الصيدلية':'المشفى / المركز'}</th>
         <th>{kind==='doctors'?'الاختصاص':'النوع'}</th><th>التصنيف</th><th>المنطقة</th>
         <th>آخر زيارة</th><th>الزيارات</th><th>نسبة التغطية</th><th></th></tr></thead>
         <tbody>{kind==='doctors'?doctorGroups.map(([specialty,items])=>
@@ -219,7 +222,7 @@ function LegacyManagerMedicalPage({kind,refresh,user,done}:Any){
                 {specialty} <span className="manager-medical-specialty-count">{items.length}</span>
               </button></th></tr>
             {!collapsedSpecialties.includes(specialty)&&items.map(item=>renderMedicalRow(item))}
-          </React.Fragment>):shown.map((item:Any)=>renderMedicalRow(item))}</tbody></table>
+          </React.Fragment>):shown.map((item:Any)=>renderMedicalRow(item))}</tbody></table>}
       {!data&&!error&&<Empty text={'جارٍ تحميل '+title+'...'}/>}
       {data&&!shown.length&&!error&&<Empty text="لا توجد نتائج ضمن الفلاتر الحالية"/>}
     </div>
@@ -239,7 +242,7 @@ function LegacyManagerMedicalPage({kind,refresh,user,done}:Any){
       onSave={async(fd:FormData)=>{
         const body:Any={name:val(fd,'name')};
         if(kind==='doctors'){
-          body.specialty=val(fd,'specialty');body.grade=val(fd,'grade');body.city=val(fd,'city')||null;
+          Object.assign(body,doctorTextValues(fd));body.specialty=val(fd,'specialty');body.grade=val(fd,'grade');body.city=val(fd,'city')||null;
         }else if(kind==='pharmacies'){
           body.grade=val(fd,'grade');body.kind=val(fd,'kind');body.target=Number(val(fd,'target'));
         }else{

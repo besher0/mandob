@@ -235,6 +235,14 @@ model Doctor {
   specialty String
   grade Grade @default(C)
   city String?
+  companyClassification String?
+  address String?
+  availability String?
+  detailedAddress String?
+  nearestPharmacy String?
+  responsibleRepresentative String?
+  mobile String?
+  landline String?
   // Soft-archive only: historical visits and foreign keys remain intact.
   active Boolean @default(true)
   targets VisitTarget[]

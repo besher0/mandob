@@ -1,3 +1,4 @@
+import {DoctorRow,doctorHeaders,doctorTextValues} from '../doctors/DoctorTextFields';
 import React,{useEffect,useState} from 'react';
 import {DoctorExcelImport} from '../doctors/DoctorExcelImport';
 import {Notice,Empty} from '../../components/FormPrimitives';
@@ -279,13 +280,15 @@ function CompanyDataPage({refresh,done,user,kind,governorate='all'}:Any){
         filterError||currentMedicalError?'تعذر تحميل نتائج الفلاتر':
         rows.length+' نتيجة من '+allRows.length+' سجل'}</p>
     <div className="card table-card manager-table-card">
-      <table><thead><tr>
-        <th>{tab==='doctors'?'الطبيب':tab==='pharmacies'?'الصيدلية':'المشفى / المركز'}</th>
-        <th>{tab==='doctors'?'الاختصاص':'النوع'}</th><th>التصنيف</th><th>المنطقة</th>
+      {tab==='doctors'?<table><thead><tr>{doctorHeaders.map(h=><th key={h}>{h}</th>)}<th></th></tr></thead>
+      <tbody>{shown.map((item:Any)=><DoctorRow key={item.id} item={item} onOpen={()=>{setSelected(item);setModal('details')}}/>)}</tbody>
+      </table>:<table><thead><tr>
+        <th>{(tab as string)==='doctors'?'الطبيب':tab==='pharmacies'?'الصيدلية':'المشفى / المركز'}</th>
+        <th>{(tab as string)==='doctors'?'الاختصاص':'النوع'}</th><th>التصنيف</th><th>المنطقة</th>
         <th>آخر زيارة</th><th>الزيارات</th><th>نسبة التغطية</th><th></th>
       </tr></thead><tbody>
         {!medicalLoading&&!filtersLoading&&!filterError&&!currentMedicalError&&
-          (tab==='doctors'?doctorGroups.map(([specialty,items])=>
+          ((tab as string)==='doctors'?doctorGroups.map(([specialty,items])=>
             <React.Fragment key={specialty}>
               <tr className="manager-medical-specialty-heading"><th colSpan={8} scope="rowgroup">
                 <button type="button" aria-expanded={!collapsedSpecialties.includes(specialty)}
@@ -297,7 +300,7 @@ function CompanyDataPage({refresh,done,user,kind,governorate='all'}:Any){
                 </button></th></tr>
               {!collapsedSpecialties.includes(specialty)&&items.map(renderMedicalRow)}
             </React.Fragment>):shown.map(renderMedicalRow))}
-      </tbody></table>
+      </tbody></table>}
       {medicalLoading||filtersLoading?<Empty text={'جارٍ تحميل '+currentLabel+' من السيرفر...'}/>:
         currentMedicalError||filterError?<Empty text="تعذر تحميل النتائج. أعد المحاولة من زر التحديث."/>:
         !rows.length?<div className="company-medical-empty-state">
@@ -323,7 +326,7 @@ function CompanyDataPage({refresh,done,user,kind,governorate='all'}:Any){
         if(!area)throw Error('اختر منطقة متاحة أولاً');
         const body:Any={name:val(fd,'name'),areaId:area.id};
         if(tab==='doctors'){
-          body.specialty=val(fd,'specialty');body.grade=val(fd,'grade')||'C';
+          Object.assign(body,doctorTextValues(fd));body.specialty=val(fd,'specialty');body.grade=val(fd,'grade')||'C';
           body.city=companyCity(area);
         }else if(tab==='pharmacies'){
           body.grade=val(fd,'grade')||'A';body.kind=val(fd,'kind')||'مستقلة';
@@ -345,7 +348,7 @@ function CompanyDataPage({refresh,done,user,kind,governorate='all'}:Any){
       onSave={async(fd:FormData)=>{
         const changes:Any={name:val(fd,'name')};
         if(tab==='doctors'){
-          changes.specialty=val(fd,'specialty');changes.grade=val(fd,'grade');changes.city=val(fd,'city')||null;
+          Object.assign(changes,doctorTextValues(fd));changes.specialty=val(fd,'specialty');changes.grade=val(fd,'grade');changes.city=val(fd,'city')||null;
         }else if(tab==='pharmacies'){
           changes.kind=val(fd,'kind');changes.grade=val(fd,'grade');changes.target=Number(val(fd,'target'));
         }else{

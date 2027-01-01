@@ -1,9 +1,19 @@
 import {useEffect,useState} from 'react';
 import {Notice,Empty} from '../../components/FormPrimitives';
 import type {Any} from '../../lib/legacyTypes';
-import {api} from '../../lib/appData';
+import {api,patch} from '../../lib/appData';
+import {today} from '../../lib/formValues';
+import {useData} from '../../lib/dataHooks';
+import {RepresentativeRosterTable} from '../manager/RepresentativeRosterTable';
+import {CompanyModal} from './CompanyModal';
+import {typeLabels} from '../../lib/appHelpers';
 
 function CompanyRepresentativesTable({refresh,cityFilter,provinces,onEdit}:Any){
+  const {data:settings}=useData('/settings',refresh);
+  const [statusBusy,setStatusBusy]=useState(false);
+  const [selected,setSelected]=useState<Any>(null);
+  const {data:recentVisits,error:visitsError}=useData(
+    selected?'/visits?limit=100&repId='+encodeURIComponent(selected.id):null,refresh);
   const [query,setQuery]=useState('');
   const [debounced,setDebounced]=useState('');
   const [page,setPage]=useState(0);
@@ -27,7 +37,7 @@ function CompanyRepresentativesTable({refresh,cityFilter,provinces,onEdit}:Any){
     async function load(){
       setLoading(true);setError('');
       try{
-        const params=new URLSearchParams({limit:String(pageSize),offset:String(page*pageSize)});
+        const params=new URLSearchParams({limit:String(pageSize),offset:String(page*pageSize),onDate:today()});
         if(debounced)params.set('q',debounced);
         if(provinceId)params.set('provinceId',provinceId);
         const response=await api('/company/reps?'+params.toString(),{signal:controller.signal});
@@ -46,6 +56,15 @@ function CompanyRepresentativesTable({refresh,cityFilter,provinces,onEdit}:Any){
     void load();
     return ()=>{active=false;controller.abort();};
   },[refresh,debounced,cityFilter,provinceId,page,append]);
+  async function toggleStatus(rep:Any){
+    if(statusBusy)return;
+    setStatusBusy(true);setError('');
+    try{
+      await patch('/users/'+encodeURIComponent(rep.id),{active:!rep.active});
+      setItems(old=>old.map(row=>row.id===rep.id?{...row,active:!rep.active}:row));
+    }catch(e){setError(e instanceof Error?e.message:'تعذر تغيير الحالة');}
+    finally{setStatusBusy(false);}
+  }
   const totalPages=Math.ceil(total/pageSize);
   const hasMore=(page+1)*pageSize<total;
   return <section className="dashboard-card company-representatives-panel"
@@ -62,29 +81,40 @@ function CompanyRepresentativesTable({refresh,cityFilter,provinces,onEdit}:Any){
     </div>
     {error&&<Notice kind="error">{error}</Notice>}
     {cityFilter!=='all'&&!provinceId?<Empty text="اختر محافظة مسجلة لعرض مندوبيها"/>:
-      <div className="table-wrap company-reps-table-wrap">
-        <table className="v2-table company-reps-v2-table">
-          <thead><tr><th scope="col">الاسم</th><th scope="col">اسم الدخول</th>
-            <th scope="col">الفرق</th><th scope="col">المحافظة والمناطق</th>
-            <th scope="col">الحالة</th><th scope="col">إدارة</th></tr></thead>
-          <tbody>{items.map((rep:Any)=><tr key={rep.id}>
-            <td><strong>{rep.name}</strong></td>
-            <td><bdi>{rep.username}</bdi></td>
-            <td>{rep.team?.name||'بدون فريق'}</td>
-            <td><div className="company-rep-areas">
-              <span>{[...new Set<string>((rep.repAreas||[])
-                .map((link:Any)=>link.area?.province?.name||link.area?.city)
-                .filter(Boolean))].join('، ')||rep.team?.province?.name||'غير محددة'}</span>
-              <small>{(rep.repAreas||[]).map((link:Any)=>link.area?.name)
-                .filter(Boolean).join('، ')||'بدون مناطق'}</small></div></td>
-            <td><span className={'rep-status '+(rep.active?'success':'neutral')}>
-              {rep.active?'نشط':'موقوف'}</span></td>
-            <td><button type="button" className="outline-button"
-              onClick={()=>onEdit(rep.id)}>تعديل</button></td>
-          </tr>)}</tbody>
-        </table>
-        {!items.length&&!loading&&!error&&<Empty text="لا يوجد مندوبون مطابقون للبحث"/>}
-      </div>}
+      <RepresentativeRosterTable rows={items} busy={statusBusy} onToggle={rep=>void toggleStatus(rep)}
+        visits={new Map(items.map(rep=>[rep.id,rep.weeklyVisits||0]))}
+        lastDates={new Map(items.filter(rep=>rep.lastActivity).map(rep=>[rep.id,rep.lastActivity]))}
+        progressFor={rep=>{
+          if(!settings)return null;
+          const now=new Date(today()+'T00:00:00Z');
+          const start=new Date(now);start.setUTCDate(now.getUTCDate()-(now.getUTCDay()+1)%7);
+          const days=new Set<number>(settings.workingDays||[0,1,2,3,4,6]);
+          let elapsed=0;
+          for(let d=new Date(start);d<=now;d.setUTCDate(d.getUTCDate()+1))
+            if(days.has(d.getUTCDay()))elapsed++;
+          const goal=Number(rep.dailyTarget||8)*elapsed;
+          return goal?Math.min(100,Math.round(rep.weeklyVisits/goal*100)):null;
+        }}
+        onEdit={onEdit} onDetails={id=>setSelected(items.find(rep=>rep.id===id))}
+        />
+    }
+    {selected&&<CompanyModal open title="تفاصيل المندوب" onClose={()=>setSelected(null)}>
+      <h3>{selected.name}</h3><p>اسم الدخول {selected.username}</p>
+      <p>الفريق {selected.team?.name||'بدون فريق'}</p>
+      <p>المناطق {(selected.repAreas||[]).map((link:Any)=>link.area?.name).join('، ')||'—'}</p>
+      <p>زيارات الأسبوع {selected.weeklyVisits}</p>
+      <p>آخر نشاط {selected.lastActivity||'لا يوجد نشاط'}</p>
+      <h3>الجولات الأخيرة</h3>
+      {visitsError&&<Notice kind="error">{visitsError}</Notice>}
+      {!recentVisits&&!visitsError&&<p>جارٍ تحميل الجولات...</p>}
+      {recentVisits?.length===0&&<Empty text="لا توجد جولات مسجلة"/>}
+      {(recentVisits||[]).map((visit:Any)=><article className="card" key={visit.id}>
+        <strong>{typeLabels[visit.type]||visit.type} • {visit.visitDate}</strong>
+        <p>{(visit.targets||[]).map((target:Any)=>target.name).join('، ')}</p>
+        <small>{(visit.products||[]).map((p:Any)=>p.name+' × '+p.quantity).join('، ')}</small>
+      </article>)}
+      <button className="btn" type="button" onClick={()=>{onEdit(selected.id);setSelected(null)}}>تعديل</button>
+    </CompanyModal>}
     <div className="company-reps-pagination">
       <span>الصفحة {totalPages?Math.min(page+1,totalPages):0} من {totalPages} •
         {items.length} معروض من أصل {total}</span>

@@ -1,3 +1,4 @@
+import {DoctorTextInputs,doctorTextFields} from './DoctorTextFields';
 import React,{useState,useRef} from 'react';
 import {Notice,TextInput,SpecialtyInput} from '../../components/FormPrimitives';
 import {SharedEditorDialog} from '../../ManagerV2Editors';
@@ -12,7 +13,8 @@ function MedicalDetailsDialog({entity,areaLabel,lastVisit,total,coverage,onClose
         {[
           ['المنطقة',areaLabel||'—'],['التصنيف',entity.grade||'—'],
           ['آخر زيارة',lastVisit],['التغطية',coverage==null?'—':coverage+'%'],
-          ['الزيارات المسجلة',total??'—']
+          ['الزيارات المسجلة',total??'—'],
+          ...doctorTextFields.filter(([key])=>entity[key]!=null).map(([key,label])=>[label,entity[key]])
         ].map(([label,value])=><div className="medical-detail-cell" key={label}>
           <span>{label}</span><b>{value}</b>
         </div>)}
@@ -61,6 +63,7 @@ function MedicalCreateDialog({kind,areas,specialties,companyMode=false,loading=f
           {companyMode?<label className="field">المدينة (اختياري)<input name="city"
             value={selectedArea?companyCity(selectedArea):''} readOnly/></label>:
             <TextInput name="city" label="المدينة (اختياري)" required={false}/>}
+          <DoctorTextInputs/>
         </>:kind==='pharmacies'?<>
           <label className="field">التصنيف<select name="grade" defaultValue="A">
             <option>A</option><option>B</option><option>C</option></select></label>
@@ -110,6 +113,7 @@ function MedicalEditDialog({kind,entity,specialties,areaLabel,onClose,onSave,onT
             {['A','B','C'].map(value=><option key={value}>{value}</option>)}
           </select></label>
           <TextInput name="city" label="المدينة (اختياري)" required={false} defaultValue={entity.city||''}/>
+          <DoctorTextInputs entity={entity}/>
         </>:kind==='pharmacies'?<>
           <label className="field">التصنيف<select name="grade" defaultValue={entity.grade||'A'}>
             {['A','B','C'].map(value=><option key={value}>{value}</option>)}

@@ -8,7 +8,8 @@ import type {Any} from '../../lib/legacyTypes';
 import {post,patch} from '../../lib/appData';
 import {today} from '../../lib/formValues';
 import {useData} from '../../lib/dataHooks';
-import {ManagerLegacyHead,managerInitials} from './ManagerUi';
+import {ManagerLegacyHead} from './ManagerUi';
+import {RepresentativeRosterTable} from './RepresentativeRosterTable';
 import {ManagerVisitDetailsModal} from './ManagerVisitsPage';
 import {useCloseOnEscape} from '../../hooks/useCloseOnEscape';
 
@@ -194,37 +195,10 @@ function LegacyManagerTeamPage({refresh,user,done}:Any){
       <div className="card small-stat"><span>متوسط الإنجاز الأسبوعي</span>
         <strong>{average===null?'—':average+'%'}</strong></div>
     </div>
-    <div className="card table-card manager-table-card manager-v2-roster-table">
-      {!users&&!usersError?<Empty text="جارٍ تحميل الفريق..."/>:!shown.length?<Empty/>:
-      <table><thead><tr><th>المندوب</th><th>المناطق</th>
-        <th title="عدد زيارات الأسبوع">الزيارات</th>
-        <th title="تحقيق هدف الزيارات الأسبوعي">تحقيق الخطة</th>
-        <th>آخر نشاط</th><th>الحالة</th><th>التفاصيل</th></tr></thead>
-        <tbody>{shown.map((rep:Any)=><tr key={rep.id}>
-          <td><div className="rep manager-rep-cell"><div className="avatar">
-            {managerInitials(rep.name)}</div><div><b>{rep.name}</b><small>{rep.username}</small></div></div></td>
-          <td>{rep.repAreas?.map((link:Any)=>link.area?.name).filter(Boolean).join('، ')||'—'}</td>
-          <td>{activity?weekCounts.get(rep.id)||0:'—'}</td>
-          <td><div className="manager-progress-cell"><div className="progress">
-            <i style={{width:(progressFor(rep)||0)+'%'}}/></div>
-            <strong>{progressFor(rep)===null?'—':progressFor(rep)+'%'}</strong></div></td>
-          <td>{lastDates.get(rep.id)||'لا يوجد نشاط'}</td>
-          <td className="manager-roster-status-cell">
-            <button type="button" disabled={statusBusy!==null} onClick={()=>void toggleRepStatus(rep)}
-              style={{cursor:statusBusy?'wait':'pointer',fontFamily:'inherit'}}
-              className={'manager-roster-status '+(rep.active?
-              'manager-roster-status-active':'manager-roster-status-inactive')}
-              aria-label={'حالة المندوب: '+(rep.active?'نشط':'غير نشط')}>
-              {rep.active?'نشط':'غير نشط'}
-            </button>
-          </td>
-          <td><div className="manager-card-actions">
-            <button className="btn secondary" type="button" onClick={()=>{
-              selectRep(rep.id);setEditOpen(true);}}>تعديل</button>
-            <button className="btn" type="button"
-              onClick={()=>selectRep(rep.id)}>عرض التفاصيل</button></div></td>
-        </tr>)}</tbody></table>}
-    </div>
+    {!users&&!usersError?<Empty text="جارٍ تحميل الفريق..."/>:
+      <RepresentativeRosterTable rows={shown} visits={weekCounts} lastDates={lastDates}
+        progressFor={progressFor} onToggle={rep=>void toggleRepStatus(rep)} busy={statusBusy!==null}
+        onEdit={id=>{selectRep(id);setEditOpen(true)}} onDetails={id=>selectRep(id)}/>}
     {createOpen&&!activeRepTeam&&<Notice kind={teamOptionsError?'error':'info'}>
       {teamOptionsError||'جارٍ تحميل الفريق المحدد قبل إنشاء المندوب...'}</Notice>}
     {createOpen&&activeRepTeam&&<ManagerV2RepEditor key="new-rep" rep={null}

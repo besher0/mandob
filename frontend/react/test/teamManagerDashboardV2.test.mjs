@@ -9,7 +9,8 @@ const end=app.indexOf('\nfunction RepHome(',start);
 const home=app.slice(start,end);
 const teamStart=app.indexOf('function LegacyManagerTeamPage(');
 const teamEnd=app.indexOf('\nfunction LegacyManagerTeamsPage(',teamStart);
-const roster=app.slice(teamStart,teamEnd);
+const roster=app.slice(teamStart,teamEnd)+'\n'+readFileSync(
+  new URL('../src/features/manager/RepresentativeRosterTable.tsx',import.meta.url),'utf8');
 test('team manager mounts the actual V2 dashboard and keeps the active team scope',()=>{
   const source=readFileSync(new URL('../src/ManagerDashboardV2.tsx',import.meta.url),'utf8');
   const styles=readFileSync(new URL('../src/ManagerDashboardV2.module.css',import.meta.url),'utf8');

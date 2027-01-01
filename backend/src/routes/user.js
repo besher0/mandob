@@ -28,13 +28,26 @@ function registerUserRoutes(route){
     const [total,items]=await Promise.all([
       prisma.user.count({where}),
       prisma.user.findMany({where,select:{
-        id:true,name:true,username:true,active:true,teamId:true,
+        id:true,name:true,username:true,active:true,teamId:true,dailyTarget:true,
         team:{select:{id:true,name:true,province:{select:{id:true,name:true}}}},
-        repAreas:{select:{area:{select:{id:true,name:true,
+        repAreas:{select:{areaId:true,area:{select:{id:true,name:true,
           province:{select:{id:true,name:true}},city:true}}}}
       },orderBy:[{name:'asc'},{id:'asc'}],take:limit,skip:offset})
     ]);
-    res.json({items,total,limit,offset,hasMore:offset+items.length<total});
+    const {managerActivityWindow}=require('../manager-activity-window');
+    const onDate=require('../auth').asDate(req.query.onDate||new Date().toISOString().slice(0,10));
+    const {start,end}=managerActivityWindow(onDate);
+    const ids=items.map(rep=>rep.id);
+    const [weekly,last]=await Promise.all([
+      prisma.visit.findMany({where:{companyId:c,repId:{in:ids},visitDate:{gte:start,lte:end}},
+        select:{repId:true,_count:{select:{targets:true}}}}),
+      prisma.visit.groupBy({by:['repId'],where:{companyId:c,repId:{in:ids}},_max:{visitDate:true}})
+    ]);
+    const counts=new Map();
+    for(const visit of weekly)counts.set(visit.repId,(counts.get(visit.repId)||0)+visit._count.targets);
+    const dates=new Map(last.map(row=>[row.repId,row._max.visitDate?.toISOString().slice(0,10)||null]));
+    res.json({items:items.map(rep=>({...rep,weeklyVisits:counts.get(rep.id)||0,
+      lastActivity:dates.get(rep.id)||null})),total,limit,offset,hasMore:offset+items.length<total});
   });
   route('get','/api/users',async(req,res)=>{
     onlyCompany(req,MANAGEMENT);

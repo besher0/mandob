@@ -32,29 +32,42 @@ function registerUserRoutes(route){
         {team:{provinceId}},
         {repAreas:{some:{area:{provinceId}}}}
       ]}]}:{})};
-    const [total,items]=await Promise.all([
+    const [total,items,matchingReps,settings]=await Promise.all([
       prisma.user.count({where}),
       prisma.user.findMany({where,select:{
         id:true,name:true,username:true,active:true,teamId:true,dailyTarget:true,
         team:{select:{id:true,name:true,province:{select:{id:true,name:true}}}},
         repAreas:{select:{areaId:true,area:{select:{id:true,name:true,
           province:{select:{id:true,name:true}},city:true}}}}
-      },orderBy:[{name:'asc'},{id:'asc'}],take:limit,skip:offset})
+      },orderBy:[{name:'asc'},{id:'asc'}],take:limit,skip:offset}),
+      prisma.user.findMany({where,select:{id:true,dailyTarget:true}}),
+      prisma.companySettings.findUnique({where:{companyId:c},select:{workingDays:true}})
     ]);
     const {managerActivityWindow}=require('../manager-activity-window');
     const onDate=require('../auth').asDate(req.query.onDate||new Date().toISOString().slice(0,10));
     const {start,end}=managerActivityWindow(onDate);
-    const ids=items.map(rep=>rep.id);
+    const ids=matchingReps.map(rep=>rep.id);
+    const {Prisma}=require('@prisma/client');
     const [weekly,last]=await Promise.all([
-      prisma.visit.findMany({where:{companyId:c,repId:{in:ids},visitDate:{gte:start,lte:end}},
-        select:{repId:true,_count:{select:{targets:true}}}}),
-      prisma.visit.groupBy({by:['repId'],where:{companyId:c,repId:{in:ids}},_max:{visitDate:true}})
+      ids.length?prisma.$queryRaw`SELECT v."repId" AS "repId", COUNT(t."id")::integer AS "count"
+        FROM "Visit" v INNER JOIN "VisitTarget" t ON t."visitId"=v."id"
+        WHERE v."companyId"=${c} AND v."repId" IN (${Prisma.join(ids)})
+          AND v."visitDate">=${start} AND v."visitDate"<=${end}
+        GROUP BY v."repId"`:[],
+      prisma.visit.groupBy({by:['repId'],where:{companyId:c,repId:{in:items.map(rep=>rep.id)}},_max:{visitDate:true}})
     ]);
-    const counts=new Map();
-    for(const visit of weekly)counts.set(visit.repId,(counts.get(visit.repId)||0)+visit._count.targets);
+    const counts=new Map(weekly.map(row=>[row.repId,row.count]));
     const dates=new Map(last.map(row=>[row.repId,row._max.visitDate?.toISOString().slice(0,10)||null]));
+    const workingDays=new Set(Array.isArray(settings?.workingDays)?settings.workingDays:[0,1,2,3,4,6]);
+    let elapsed=0;
+    for(let d=new Date(start);d<=onDate;d.setUTCDate(d.getUTCDate()+1))
+      if(workingDays.has(d.getUTCDay()))elapsed++;
+    const weeklyAverage=matchingReps.length&&elapsed?Math.round(matchingReps.reduce((sum,rep)=>{
+      const goal=Number(rep.dailyTarget||8)*elapsed;
+      return sum+(goal?Math.min(100,Math.round((counts.get(rep.id)||0)/goal*100)):0);
+    },0)/matchingReps.length):null;
     res.json({items:items.map(rep=>({...rep,weeklyVisits:counts.get(rep.id)||0,
-      lastActivity:dates.get(rep.id)||null})),total,limit,offset,hasMore:offset+items.length<total});
+      lastActivity:dates.get(rep.id)||null})),weeklyAverage,total,limit,offset,hasMore:offset+items.length<total});
   });
   route('get','/api/users',async(req,res)=>{
     onlyCompany(req,MANAGEMENT);

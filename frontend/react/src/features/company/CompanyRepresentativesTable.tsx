@@ -24,6 +24,7 @@ function CompanyRepresentativesTable({refresh,cityFilter,provinces,onEdit}:Any){
   const [append,setAppend]=useState(false);
   const [items,setItems]=useState<Any[]>([]);
   const [total,setTotal]=useState(0);
+  const [average,setAverage]=useState<number|null>(null);
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState('');
   const pageSize=20;
@@ -55,6 +56,7 @@ function CompanyRepresentativesTable({refresh,cityFilter,provinces,onEdit}:Any){
           return [...combined.values()];
         });
         setTotal(response.total);
+        setAverage(response.weeklyAverage??null);
       }catch(e:Any){
         if(active)setError(e.message||'تعذر تحميل المندوبين');
       }finally{if(active)setLoading(false);}
@@ -101,6 +103,8 @@ function CompanyRepresentativesTable({refresh,cityFilter,provinces,onEdit}:Any){
     </div>
     <div className="stats-row manager-two-stats">
       <div className="card small-stat"><span>إجمالي المندوبين</span><strong>{total}</strong></div>
+      <div className="card small-stat"><span>متوسط الإنجاز الأسبوعي</span>
+        <strong>{average===null?'—':average+'%'}</strong></div>
     </div>
     {error&&<Notice kind="error">{error}</Notice>}
     {cityFilter!=='all'&&!provinceId?<Empty text="اختر محافظة مسجلة لعرض مندوبيها"/>:

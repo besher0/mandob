@@ -16,6 +16,8 @@ function CompanyRepresentativesTable({refresh,cityFilter,provinces,onEdit}:Any){
     selected?'/company/reps/'+encodeURIComponent(selected.id)+'/detail':null,refresh);
   const {data:targets,error:targetsError}=useData(
     selected?'/company/reps/'+encodeURIComponent(selected.id)+'/v2-targets':null,refresh);
+  const {data:areas}=useData('/areas',refresh);
+  const [areaFilter,setAreaFilter]=useState(''),[statusFilter,setStatusFilter]=useState('all');
   const [query,setQuery]=useState('');
   const [debounced,setDebounced]=useState('');
   const [page,setPage]=useState(0);
@@ -31,7 +33,7 @@ function CompanyRepresentativesTable({refresh,cityFilter,provinces,onEdit}:Any){
     const timer=setTimeout(()=>setDebounced(query.trim()),300);
     return ()=>clearTimeout(timer);
   },[query]);
-  useEffect(()=>{setPage(0);setAppend(false);setItems([]);},[debounced,cityFilter]);
+  useEffect(()=>{setPage(0);setAppend(false);setItems([]);},[debounced,cityFilter,areaFilter,statusFilter]);
   useEffect(()=>{
     if(cityFilter!=='all'&&!provinceId)return;
     const controller=new AbortController();
@@ -41,6 +43,8 @@ function CompanyRepresentativesTable({refresh,cityFilter,provinces,onEdit}:Any){
       try{
         const params=new URLSearchParams({limit:String(pageSize),offset:String(page*pageSize),onDate:today()});
         if(debounced)params.set('q',debounced);
+        if(areaFilter)params.set('areaId',areaFilter);
+        if(statusFilter!=='all')params.set('status',statusFilter);
         if(provinceId)params.set('provinceId',provinceId);
         const response=await api('/company/reps?'+params.toString(),{signal:controller.signal});
         if(!active)return;
@@ -57,7 +61,7 @@ function CompanyRepresentativesTable({refresh,cityFilter,provinces,onEdit}:Any){
     }
     void load();
     return ()=>{active=false;controller.abort();};
-  },[refresh,debounced,cityFilter,provinceId,page,append]);
+  },[refresh,debounced,cityFilter,provinceId,page,append,areaFilter,statusFilter]);
   async function toggleStatus(rep:Any){
     if(statusBusy)return;
     setStatusBusy(true);setError('');
@@ -78,17 +82,25 @@ function CompanyRepresentativesTable({refresh,cityFilter,provinces,onEdit}:Any){
       onManageAreas={()=>{onEdit(selected.id);setSelected(null)}}
       renderVisitDetails={(visit,onClose)=><ManagerVisitDetailsModal selected={visit} onClose={onClose}/>}/>
   </div>;
-  return <section className="dashboard-card company-representatives-panel"
-      aria-label="جدول المندوبين">
-    <div className="card-heading"><div><h3>المندوبون</h3>
-      </div>
-      <strong>{total} مندوب</strong></div>
-    <div className="company-reps-toolbar">
-      <label className="company-reps-search"><span>بحث عن مندوب</span>
-        <input type="search" value={query} onChange={e=>{setQuery(e.target.value);setItems([]);}}
-          placeholder="ابحث بالاسم أو اسم المستخدم" aria-label="البحث عن المندوبين"/></label>
-      {query&&<button className="outline-button" type="button" onClick={()=>setQuery('')}>
-        مسح البحث</button>}
+  return <section className="company-manager-parity manager-legacy-page" aria-label="جدول المندوبين">
+    <div className="manager-v2-roster-toolbar" role="search">
+      <input className="manager-v2-roster-search" type="search" value={query}
+        onChange={e=>{setQuery(e.target.value);setItems([])}}
+        aria-label="البحث عن المندوبين" placeholder="ابحث بالاسم أو اسم الدخول…"/>
+      <details className="manager-v2-roster-more">
+        <summary>الفلاتر{areaFilter||statusFilter!=='all'?' •':''}</summary>
+        <div className="manager-v2-roster-filter-menu">
+          <label>المنطقة<select value={areaFilter} onChange={e=>setAreaFilter(e.target.value)}>
+            <option value="">كل المناطق</option>{(areas||[]).map((a:Any)=>
+              <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+          <label>الحالة<select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}>
+            <option value="all">كل الحالات</option><option value="active">نشط</option>
+            <option value="inactive">غير نشط</option></select></label>
+        </div>
+      </details>
+    </div>
+    <div className="stats-row manager-two-stats">
+      <div className="card small-stat"><span>إجمالي المندوبين</span><strong>{total}</strong></div>
     </div>
     {error&&<Notice kind="error">{error}</Notice>}
     {cityFilter!=='all'&&!provinceId?<Empty text="اختر محافظة مسجلة لعرض مندوبيها"/>:

@@ -18,7 +18,14 @@ function registerUserRoutes(route){
     const provinceId=req.query.provinceId?validId(req.query.provinceId):null;
     if(provinceId&&!await prisma.province.findFirst({where:{id:provinceId,companyId:c},select:{id:true}}))
       throw new HttpError(400,'المحافظة غير تابعة للشركة');
+    const areaId=req.query.areaId?validId(req.query.areaId):null;
+    const status=req.query.status||'all';
+    if(!['all','active','inactive'].includes(status))throw new HttpError(400,'حالة غير صالحة');
+    if(areaId&&!await prisma.area.findFirst({where:{id:areaId,companyId:c},select:{id:true}}))
+      throw new HttpError(400,'المنطقة غير تابعة للشركة');
     const where={companyId:c,role:'REP',
+      ...(areaId?{repAreas:{some:{areaId}}}:{}),
+      ...(status==='all'?{}:{active:status==='active'}),
       ...(q?{OR:[{name:{contains:q,mode:'insensitive'}},
         {username:{contains:q,mode:'insensitive'}}]}:{}),
       ...(provinceId?{AND:[{OR:[

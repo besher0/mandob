@@ -634,3 +634,259 @@
 .cycle-range-form .field {flex:1 1 155px;min-width:0}
 .cycle-range-form input[type="date"] {min-width:0;width:100%;cursor:pointer;color-scheme:light}
 .cycle-range-form small {flex-basis:100%}
+
+/* Company representative details use the same layout and responsive rules. */
+/* V2-style representative details, using Mandob's live manager-only API.
+   This does not affect the REP role or the company admin screens. */
+.company-manager-parity .manager-rep-v2-detail {
+  display:grid;
+  gap:18px;
+  min-width:0;
+  max-width:100%;
+  padding-bottom:25px;
+}
+.company-manager-parity .manager-rep-v2-back {
+  justify-self:start;
+  display:inline-flex;
+  align-items:center;
+  min-height:40px;
+  padding:10px 16px;
+  border-radius:12px;
+  font-weight:600;
+}
+.company-manager-parity .manager-rep-v2-identity {
+  margin:8px 0 0;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:18px;
+}
+.company-manager-parity .manager-rep-v2-identity-main {
+  min-width:0;
+}
+.company-manager-parity .manager-rep-v2-identity-main h2 {
+  margin:0 0 7px;
+  font-size:26px;
+  line-height:1.4;
+  color:var(--brand-text,#232835);
+  overflow-wrap:anywhere;
+}
+.company-manager-parity .manager-rep-v2-identity-main p {
+  margin:0;
+  color:var(--brand-muted,#5d6887);
+  font-size:13px;
+  line-height:1.7;
+}
+.company-manager-parity .manager-rep-v2-detail .manager-rep-actions {
+  flex-shrink:0;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+}
+.company-manager-parity .manager-rep-v2-kpis {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:14px;
+  margin:0;
+}
+.company-manager-parity .manager-rep-v2-kpi {
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:7px;
+  min-width:0;
+  padding:17px;
+  background:white;
+  border-radius:var(--brand-radius,22px);
+  border:1px solid var(--brand-border,#dbe3f4);
+  box-shadow:var(--brand-shadow,0 14px 35px #232a3f14);
+}
+.company-manager-parity .manager-rep-v2-kpi strong {
+  font-size:25px;
+  font-weight:900;
+  line-height:1.25;
+  color:var(--brand-text,#232835);
+}
+.company-manager-parity .manager-rep-v2-kpi span {
+  font-size:12px;
+  line-height:1.6;
+  color:var(--brand-muted,#5d6887);
+}
+.company-manager-parity .manager-rep-v2-leave {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:14px 20px;
+  color:var(--brand-muted,#5d6887);
+  font-size:13px;
+  background:white;
+}
+.company-manager-parity .manager-rep-v2-leave strong {
+  font-size:19px;
+  font-weight:800;
+  color:var(--brand-text,#232835);
+}
+.company-manager-parity .manager-rep-v2-detail .manager-rep-period-tabs {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  margin:0;
+  border:1px solid var(--brand-border,#dbe3f4);
+  border-radius:18px;
+  padding:6px;
+  background:white;
+}
+.company-manager-parity .manager-rep-v2-detail .manager-rep-period-tabs button {
+  border:0;
+  padding:12px 14px;
+  border-radius:12px;
+  background:transparent;
+  color:var(--brand-text,#232835);
+  min-width:130px;
+  flex:1;
+  white-space:nowrap;
+}
+.company-manager-parity .manager-rep-v2-detail .manager-rep-period-tabs button.active {
+  background:var(--brand-primary,#0F245F);
+  color:#fff;
+}
+.company-manager-parity .manager-rep-v2-detail .manager-rep-tours,
+.company-manager-parity .manager-rep-v2-detail .manager-rep-v2-areas,
+.company-manager-parity .manager-rep-v2-detail .manager-rep-v2-doctors {
+  min-width:0;
+  border-radius:22px;
+  border:1px solid var(--brand-border,#dbe3f4);
+  background:white;
+}
+.company-manager-parity .manager-rep-v2-detail .section-head h3 {
+  margin:0;
+  font-size:18px;
+}
+.company-manager-parity .manager-rep-v2-detail .manager-detail-list {
+  display:grid;
+  gap:9px;
+  max-width:100%;
+}
+.company-manager-parity .manager-rep-v2-detail .manager-detail-list > div {
+  flex-wrap:wrap;
+  align-items:flex-start;
+  min-width:0;
+  background:var(--brand-soft,#f7f9fd);
+}
+.company-manager-parity .manager-rep-v2-detail .manager-detail-list small {
+  display:block;
+  max-width:100%;
+  overflow-wrap:anywhere;
+}
+@media(max-width:900px){
+  .company-manager-parity .manager-rep-v2-identity {
+    align-items:stretch;
+  }
+  .company-manager-parity .manager-rep-v2-identity .manager-rep-actions {
+    width:100%;
+  }
+}
+@media(max-width:640px){
+  .company-manager-parity .manager-rep-v2-kpis {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:10px;
+  }
+  .company-manager-parity .manager-rep-v2-kpi:last-child {
+    grid-column:1/-1;
+  }
+  .company-manager-parity .manager-rep-v2-kpi {padding:14px}
+  .company-manager-parity .manager-rep-v2-detail .manager-rep-actions .btn {
+    flex:1 1 125px;
+  }
+  .company-manager-parity .manager-rep-v2-detail .manager-rep-period-tabs button {
+    flex-basis:40%;
+    min-width:0;
+  }
+}
+
+/* Area management intentionally remains an operational extension to V2. */
+.company-manager-parity .manager-rep-v2-source {
+  display:grid;gap:18px;min-width:0;max-width:100%;
+}
+.company-manager-parity .manager-rep-v2-source .manager-rep-v2-back {
+  justify-self:start;width:auto;
+}
+.company-manager-parity .manager-rep-v2-source .manager-rep-v2-edit {
+  position:absolute;inset-inline-end:0;top:0;
+}
+.company-manager-parity .manager-rep-v2-source .manager-rep-v2-identity {
+  padding-inline-end:140px;
+}
+.company-manager-parity .manager-rep-v2-source .manager-rep-v2-areas,
+.company-manager-parity .manager-rep-v2-source .manager-rep-v2-leave {
+  min-width:0;padding:18px 20px;border:1px solid var(--brand-border,#dbe3f4);
+  border-radius:22px;background:#fff;
+}
+.company-manager-parity .manager-rep-v2-source .manager-rep-v2-areas .detailSectionHeading {
+  margin:0 0 15px;
+}
+.company-manager-parity .manager-rep-v2-source .manager-rep-v2-areas .manager-chip-row {
+  margin:0;display:flex;flex-wrap:wrap;gap:9px;
+}
+.company-manager-parity .manager-rep-v2-source .manager-rep-v2-leave {
+  display:flex;align-items:center;flex-wrap:wrap;gap:12px;
+  justify-content:space-between;
+}
+.company-manager-parity .manager-rep-v2-source .manager-rep-v2-leave h3 {
+  font-size:17px;margin:0;
+}
+.company-manager-parity .manager-rep-v2-source .manager-rep-v2-leave p {
+  margin:0;color:var(--brand-muted,#5d6887);
+}
+.company-manager-parity .manager-rep-v2-source .manager-rep-v2-leave strong {
+  color:var(--brand-text,#232835);font-size:18px;
+}
+.company-manager-parity .manager-rep-v2-source .tableCard {
+  max-width:100%;overflow:auto;
+}
+.company-manager-parity .manager-rep-v2-source .specialtyFilters {
+  background:#fff;
+}
+@media(max-width:650px){
+  .company-manager-parity .manager-rep-v2-source .manager-rep-v2-edit {
+    position:static;margin-top:14px;
+  }
+  .company-manager-parity .manager-rep-v2-source .manager-rep-v2-identity {
+    padding-inline-end:0;
+  }
+  .company-manager-parity .manager-rep-v2-source .manager-rep-v2-areas .detailSectionHeading {
+    flex-direction:column;align-items:stretch;
+  }
+}
+
+/* Prevent auto-sized CSS grid tracks from making the V2 detail action column
+   unreachable off-screen, especially at narrow RTL viewport widths. */
+.company-manager-parity .manager-rep-v2-detail,
+.company-manager-parity .manager-rep-v2-source {
+  grid-template-columns:minmax(0,1fr);
+  width:100%;
+  max-width:100%;
+  min-width:0;
+}
+.company-manager-parity .manager-rep-v2-source > * {
+  min-width:0;
+  max-width:100%;
+}
+.company-manager-parity .manager-rep-v2-source .manager-rep-v2-areas {
+  width:100%;
+  overflow-wrap:anywhere;
+}
+.company-manager-parity .manager-rep-v2-source .manager-rep-v2-areas button {
+  max-width:100%;
+  position:relative;
+  overflow-wrap:anywhere;
+}
+@media(max-width:650px){
+  .company-manager-parity .manager-rep-v2-source .manager-rep-v2-areas .detailSectionHeading {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+  }
+}

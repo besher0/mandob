@@ -22,7 +22,7 @@ export function RepresentativeRosterTable({rows,visits,lastDates,progressFor,onE
             <i style={{width:(progress||0)+'%'}}/></div><strong>{progress===null?'—':progress+'%'}</strong></div></td>
           <td>{lastDates.get(rep.id)||'لا يوجد نشاط'}</td>
           <td className="manager-roster-status-cell">{onToggle?
-            <button type="button" disabled={busy} onClick={()=>onToggle(rep)}>{status}</button>:status}</td>
+            <button className="manager-roster-status-trigger" type="button" disabled={busy} onClick={()=>onToggle(rep)}>{status}</button>:status}</td>
           <td><div className="manager-card-actions">
             <button className="btn secondary" type="button" onClick={()=>onEdit(rep.id)}>تعديل</button>
             <button className="btn" type="button" onClick={()=>onDetails(rep.id)}>عرض التفاصيل</button>

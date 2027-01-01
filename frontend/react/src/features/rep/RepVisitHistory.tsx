@@ -3,10 +3,12 @@ import {Notice,Empty} from '../../components/FormPrimitives';
 import type {VisitHistoryRow} from '../../types/records';
 import {typeLabels} from '../../lib/appHelpers';
 import {useData} from '../../lib/dataHooks';
-import {VisitContentEditor,visitEditDeadline} from '../visits/VisitContentEditor';
+import {visitEditDeadline} from '../visits/VisitContentEditor';
+import {NewVisit} from '../visits/NewVisit';
+import type {Any} from '../../lib/legacyTypes';
 import {RepAccountHeader} from './RepAccountHeader';
 
-function RepVisitHistory({refresh,navigate}:{refresh:number;navigate:(key:string)=>void}){
+function RepVisitHistory({refresh,navigate,user}:{refresh:number;navigate:(key:string)=>void;user:Any}){
   const [editing,setEditing]=useState<VisitHistoryRow|null>(null);
   const [revision,setRevision]=useState(0);
   const [,tick]=useState(0);
@@ -22,6 +24,11 @@ function RepVisitHistory({refresh,navigate}:{refresh:number;navigate:(key:string
       String(target.areaNameAtVisit||'').trim()).filter(Boolean))];
     return names.join('، ')||'منطقة غير مسجلة';
   }
+  if(editing)return <div className="rep-home">
+    <button className="btn outline" type="button" onClick={()=>setEditing(null)}>العودة لسجل الزيارات</button>
+    <NewVisit key={editing.id} refresh={refresh} user={user} editVisit={editing}
+      done={()=>setRevision(v=>v+1)} onSaved={()=>setEditing(null)}/>
+  </div>;
   return <div className="rep-home rep-legacy-visit-history">
     <RepAccountHeader title="سجل الزيارات" onBack={()=>navigate('profile')}
       backLabel="الرجوع إلى حسابي"/>
@@ -84,7 +91,6 @@ function RepVisitHistory({refresh,navigate}:{refresh:number;navigate:(key:string
         </div>}
       </div>}
     </div>)}
-    {editing&&<VisitContentEditor visit={editing} onClose={()=>setEditing(null)} onSaved={()=>{setEditing(null);setRevision(v=>v+1)}}/>}
     {data&&<div className="rep-medical-pagination">
       <button type="button" className="btn small outline" disabled={page===0}
         onClick={()=>{setPage(v=>Math.max(0,v-1));setOpened('');}}>السابقة</button>

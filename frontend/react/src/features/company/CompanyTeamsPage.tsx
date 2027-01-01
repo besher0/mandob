@@ -184,10 +184,10 @@ function CompanyTeamsPage({refresh,done,user,governorate,mode='teams'}:Any){
       </>}/>
     {errors.length>0&&<Notice kind="error">{errors[0]}</Notice>}
     {managerChangeError&&<Notice kind="error">{managerChangeError}</Notice>}
-    {mode!=='users'&&<div className="teams-toolbar"><label className="simple-filter"><span>المحافظة</span>
+    <div className="teams-toolbar"><label className="simple-filter"><span>المحافظة</span>
       <select value={cityFilter} onChange={e=>setCityFilter(e.target.value)}>
         <option value="all">كل المحافظات</option>{cities.map(city=><option key={city} value={city}>{city}</option>)}
-      </select></label></div>}
+      </select></label></div>
     {mode==='teams'&&(!teams&&!teamsError?<Empty text="جارٍ تحميل الفرق..."/>:
       !visibleTeams.length?<Empty text="لا توجد فرق ضمن الفلتر الحالي"/>:
       <section className="company-v2-teams-panel" aria-label="الفرق ومدراء الفرق">

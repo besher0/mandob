@@ -43,9 +43,29 @@ function registerProductManagerRoutes(route){
   const companyId=onlyCompany(req,['REP']);
   res.json(await prisma.productManagerNote.findMany({where:{companyId,OR:[{targetType:'ALL'},{targetType:'REP',targetId:req.user.id},...(req.user.teamId?[{targetType:'TEAM',targetId:req.user.teamId}]:[])]},select:{id:true,body:true,createdAt:true},orderBy:{createdAt:'desc'}}));
  });
+ route('put','/api/product-manager/inbox/:id/reply',async(req,res)=>{
+  const companyId=manager(req),noteId=validId(req.params.id);
+  checkedInput(req.body,['body']);
+  const body=requireString(req.body.body,'الرد',2000);
+  const reply=await auditWrite(req.user,'UPDATE','PRODUCT_MANAGER_NOTE_REPLY',noteId,async tx=>{
+   const note=await tx.productManagerNote.findFirst({where:{id:noteId,companyId,targetType:'INBOX'},select:{id:true}});
+   if(!note)throw new HttpError(404,'الملاحظة غير موجودة');
+   return tx.productManagerNoteReply.upsert({where:{noteId},
+    create:{noteId,managerId:req.user.id,body},update:{managerId:req.user.id,body}});
+  },{isolationLevel:'Serializable'});
+  res.json(reply);
+ });
+ route('get','/api/rep/product-manager-replies',async(req,res)=>{
+  const companyId=onlyCompany(req,['REP']);
+  const notes=await prisma.productManagerNote.findMany({
+   where:{companyId,authorId:req.user.id,targetType:'INBOX',reply:{isNot:null}},
+   select:{id:true,body:true,createdAt:true,reply:{select:{body:true,createdAt:true,updatedAt:true}}},
+   orderBy:{createdAt:'desc'}});
+  res.json(notes);
+ });
  route('get','/api/product-manager/inbox',async(req,res)=>{
   const companyId=manager(req);
-  const notes=await prisma.productManagerNote.findMany({where:{companyId,targetType:'INBOX'},orderBy:{createdAt:'desc'}});
+  const notes=await prisma.productManagerNote.findMany({where:{companyId,targetType:'INBOX'},include:{reply:true},orderBy:{createdAt:'desc'}});
   const authors=await prisma.user.findMany({where:{companyId,id:{in:notes.map(n=>n.authorId)}},select:{id:true,name:true}});
   res.json(notes.map(n=>({...n,authorName:authors.find(a=>a.id===n.authorId)?.name||'مندوب'})));
  });

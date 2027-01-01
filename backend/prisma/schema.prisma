@@ -658,6 +658,7 @@ model SalesOrderItem {
 }
 
 model ProductManagerNote {
+  reply ProductManagerNoteReply?
   id String @id @default(uuid())
   companyId String
   authorId String
@@ -668,4 +669,14 @@ model ProductManagerNote {
   updatedAt DateTime @updatedAt
   @@index([companyId, targetType, targetId])
   @@index([companyId, authorId])
+}
+
+
+model ProductManagerNoteReply {
+  noteId String @id
+  note ProductManagerNote @relation(fields:[noteId],references:[id],onDelete:Cascade)
+  managerId String
+  body String @db.VarChar(2000)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

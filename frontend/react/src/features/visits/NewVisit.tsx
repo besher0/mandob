@@ -5,27 +5,29 @@ import {targetsForAreas,retainSelectedTargets,matchingTourAreas,resolvedTourArea
 import {GPS_WAIT_MS,watchAccurateLocation} from '../../locationFix.mjs';
 import type {Any} from '../../lib/legacyTypes';
 import {typeLabels} from '../../lib/appHelpers';
-import {api,post} from '../../lib/appData';
+import {api,post,patch} from '../../lib/appData';
 import {today} from '../../lib/formValues';
 import {useData} from '../../lib/dataHooks';
 import {useCloseOnEscape} from '../../hooks/useCloseOnEscape';
 import {isGpsError,saveStoredTourFilters,loadStoredTourFilters} from './tourFilters';
 
-function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null}:Any){
+function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null,editVisit=null}:Any){
   type TourStep='setup'|'targets'|'review';
   const maxTargets=100;
-  const [step,setStep]=useState<TourStep>(initialAreaId?'targets':'setup');
-  const [type,setType]=useState(initialType||'DOCTOR');
+  const [step,setStep]=useState<TourStep>(editVisit||initialAreaId?'targets':'setup');
+  const [type,setType]=useState(editVisit?.type||initialType||'DOCTOR');
   const [storedFilters]=useState(()=>loadStoredTourFilters(user.id,initialType||'DOCTOR'));
   const [selectedAreaIds,setSelectedAreaIds]=useState<string[]>(
-    initialAreaId?[initialAreaId]:[]);
-  const [targetIds,setTargetIds]=useState<string[]>([]);
-  const [areaByTarget,setAreaByTarget]=useState<Record<string,string>>({});
-  const [samplesByTarget,setSamplesByTarget]=useState<SamplesByTarget>({});
+    editVisit?[...new Set<string>(editVisit.targets.map((t:Any)=>t.areaIdAtVisit).filter(Boolean))]:initialAreaId?[initialAreaId]:[]);
+  const [targetIds,setTargetIds]=useState<string[]>(()=>editVisit?editVisit.targets.map((t:Any)=>t.id).filter(Boolean):[]);
+  const [areaByTarget,setAreaByTarget]=useState<Record<string,string>>(()=>editVisit?Object.fromEntries(editVisit.targets.filter((t:Any)=>t.id&&t.areaIdAtVisit).map((t:Any)=>[t.id,t.areaIdAtVisit])):{});
+  const [samplesByTarget,setSamplesByTarget]=useState<SamplesByTarget>(()=>editVisit?
+    Object.fromEntries(editVisit.targets.filter((t:Any)=>t.id).map((t:Any)=>[t.id,
+      Object.fromEntries((t.samples||[]).map((p:Any)=>[p.id,p.quantity]))])):{});
   const [editingSamples,setEditingSamples]=useState(false);
   const [pmNote,setPmNote]=useState('');
-  const [visitNote,setVisitNote]=useState('');
-  const [visitDate,setVisitDate]=useState(today());
+  const [visitNote,setVisitNote]=useState(editVisit?.note||'');
+  const [visitDate,setVisitDate]=useState(editVisit?.visitDate||today());
   const [search,setSearch]=useState('');
   const [filterGrades,setFilterGrades]=useState<string[]>(storedFilters.grades);
   const [filterSpecialties,setFilterSpecialties]=useState<string[]>(storedFilters.specialties);
@@ -64,7 +66,9 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
     row.groupKey===areaGroupKey&&row.areaId===areaId);
   const {data:plan,error:planError}=useData('/rep-plan',refresh+':'+loadRetry);
   const {data:specialtyOptions}=useData('/specialties',refresh+':'+loadRetry);
-  const products=plan?.products||[];
+  const products=(plan?.products||[]).map((p:Any)=>editVisit?{...p,
+    stockQuantity:(Number(p.stockQuantity)||0)+(editVisit.products||[]).filter((x:Any)=>x.id===p.id)
+      .reduce((n:number,x:Any)=>n+x.quantity,0)}:p);
  
   const chosenAreas=(areas||[]).filter((area:Any)=>selectedAreaIds.includes(area.id));
   const allowedTargets=targetsForAreas(targets||[],selectedAreaIds);
@@ -172,6 +176,12 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
       const targetSamples=[...targetIds].sort().map(targetId=>({targetId,
         products:Object.entries(samplesByTarget[targetId]).sort(([a],[b])=>a.localeCompare(b))
           .map(([productId,quantity])=>({productId,quantity}))}));
+      if(editVisit){
+        await patch('/visits/'+encodeURIComponent(editVisit.id)+'/content',{
+          targetIds,areaByTarget:Object.fromEntries(orderedAreas),targetSamples
+        });
+        done();onSaved?.();return;
+      }
       const note=visitNote.trim();
       const signature=JSON.stringify([type,visitDate,orderedAreas,targetSamples,note,pmNote.trim()]);
       let body:Any;
@@ -218,7 +228,7 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
     if(busy)return;
     setEditingSamples(false);setError('');setStep(to);
   }
-  return <Section title="إنهاء جولة جديدة">
+  return <Section title={editVisit?"تعديل الجولة":"إنهاء جولة جديدة"}>
      {last&&<Notice kind="success">{last}</Notice>}
     {error&&<Notice kind="error">{error}</Notice>}
 
@@ -475,7 +485,7 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
     </>}
 
     {step==='review'&&<>
-      <h3>مراجعة الجولة وإنهاؤها</h3>
+      <h3>{editVisit?"مراجعة تعديلات الجولة":"مراجعة الجولة وإنهاؤها"}</h3>
       <div className="tour-summary">
         <p><strong>النوع:</strong> {typeLabels[type]}</p>
         <p><strong>المناطق ({chosenAreas.length}):</strong> {chosenAreas.map((a:Any)=>a.name).join('، ')}</p>
@@ -495,7 +505,7 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
           onReload={()=>setLoadRetry(value=>value+1)}/>}
 
       <form className="form" onSubmit={save}>
-        <label className="field">تاريخ الجولة المختار
+        {!editVisit&&<><label className="field">تاريخ الجولة المختار
           <input type="date" value={visitDate} max={today()}
             onChange={e=>setVisitDate(e.target.value)} required disabled={busy}/>
         </label>
@@ -506,12 +516,13 @@ function NewVisit({refresh,done,user,onSaved,initialAreaId=null,initialType=null
           <small className="muted">تبقى الملاحظة محفوظة مع تفاصيل هذه الجولة ({visitNote.length} / 2000).</small>
         </label>
         <label className="field">ملاحظة مدير المنتج (اختيارية)<textarea rows={4} maxLength={2000} value={pmNote} onChange={e=>setPmNote(e.target.value)} disabled={busy}/></label>
+        </>}
         <div className="button-group tour-actions">
           <button type="button" className="btn outline" disabled={busy}
             onClick={()=>back('targets')}>رجوع للجهات</button>
           <button type="submit" className="btn primary" disabled={busy||!selectionValid||editingSamples||!plan||Boolean(planError)||
               !samplesValid(targetIds,samplesByTarget,products)}>
-            {busy?'جارٍ إنهاء الجولة...':'إنهاء الجولة'}
+            {busy?'جارٍ الحفظ...':editVisit?'حفظ التعديلات':'إنهاء الجولة'}
           </button>
         </div>
       </form>

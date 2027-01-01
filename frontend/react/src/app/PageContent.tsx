@@ -107,7 +107,7 @@ function PageContent({section}:{section:string}){
       initialAreaId={queryArea} initialType={queryType} refresh={revision}
       done={refresh} onSaved={()=>navigateTo('visits')} user={user}/>;
     case 'visits':return user.role==='REP'?
-      <RepVisitHistory refresh={revision} navigate={(key:string)=>navigateTo(key)}/>:
+      <RepVisitHistory user={user} refresh={revision} navigate={(key:string)=>navigateTo(key)}/>:
       <Records kind="visits" refresh={revision} user={user}/>;
     case 'new-leave':return user.role==='REP'?
       <RepLeaves refresh={revision} onSaved={refresh}

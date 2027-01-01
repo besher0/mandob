@@ -122,7 +122,8 @@ function CompanyTeamsPage({refresh,done,user,governorate,mode='teams'}:Any){
                 .map(([value,label])=><div key={label} className={styles.card+' '+styles.kpi}>
                   <strong>{value}</strong><span>{label}</span></div>)}
             </div>
-            <CompanyTeamCyclePanel key={team.id} team={team} refresh={refresh}/>
+            <CompanyTeamCyclePanel key={team.id} team={team} refresh={refresh}
+              initialCycle={{start:frequency.cycleStart,end:frequency.cycleEnd}}/>
           </>}
       </div>
     </div>;

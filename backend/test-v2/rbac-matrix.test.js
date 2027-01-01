@@ -90,6 +90,7 @@ const matrix=[
   ['GET','/api/reports/medical.xlsx','A'],
   ['GET','/api/reports/visits','AM'],
   ['GET','/api/reports/visits.xlsx','AM'],
+  ['GET','/api/company/teams/:id/cycle-details','A'],
   ['GET','/api/visits','AMR'],
   ['POST','/api/visits','R'],
   ['PATCH','/api/visits/:id','AM'],
@@ -217,7 +218,7 @@ test('v2 API route inventory and role/tenant authorization matrix',{
     assert.equal(loginB.status,200);
 
     function resolveUrl(url){
-      let result=url.replace('/companies/:id/', '/companies/'+ca.id+'/')
+      let result=url.replace('/company/teams/:id/','/company/teams/'+teamA.id+'/').replace('/companies/:id/', '/companies/'+ca.id+'/')
         .replace('/manager/medical/:kind/:id','/manager/medical/doctors/'+doctor.id)
         .replace('/manager/reps/:id','/manager/reps/'+rep.id)
         .replace('/manager/areas/:id','/manager/areas/'+a1.id)

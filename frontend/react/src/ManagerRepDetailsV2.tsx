@@ -152,7 +152,7 @@ export function DoctorCycleDetails({items,model,scope='rep'}:{
       </tr>}/>:<Empty>لا توجد تكليفات أطباء ضمن هذا الفلتر.</Empty>}
   </section>;
 }
-function Targets({items}:{items:ManagerRepTarget[]}){
+export function Targets({items}:{items:ManagerRepTarget[]}){
   return items.length?<GroupedTargetsTable items={items}
     headers={['الجهة','الاختصاص','التصنيف','المنطقة','المندوب / الفريق',
       'الزيارات','التغطية']}

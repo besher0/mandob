@@ -14,6 +14,8 @@ const matrix=[
   ['PATCH','/api/product-manager/notes/:id','P'],
   ['DELETE','/api/product-manager/notes/:id','P'],
   ['GET','/api/product-manager/inbox','P'],
+  ['PUT','/api/product-manager/inbox/:id/reply','P'],
+  ['GET','/api/rep/product-manager-replies','R'],
   ['GET','/api/rep/product-manager-notes','R'],
   ['GET','/api/companies','S'],
   ['POST','/api/companies','S'],
@@ -225,7 +227,8 @@ test('v2 API route inventory and role/tenant authorization matrix',{
         .replace('/doctors/:id','/doctors/'+doctor.id)
         .replace('/pharmacies/:id','/pharmacies/'+randomUUID())
         .replace('/hospitals/:id','/hospitals/'+randomUUID())
-         .replace('/product-manager/notes/:id','/product-manager/notes/'+randomUUID())
+         .replace('/product-manager/inbox/:id','/product-manager/inbox/'+randomUUID())
+        .replace('/product-manager/notes/:id','/product-manager/notes/'+randomUUID())
         .replace('/visits/:id','/visits/'+randomUUID())
         .replace('/leaves/:id','/leaves/'+randomUUID())
         .replace('/rep-reports/:id','/rep-reports/'+randomUUID())

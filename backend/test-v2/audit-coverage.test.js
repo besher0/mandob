@@ -9,6 +9,7 @@ const read=(name)=>fs.readFileSync(path.join(__dirname,'../src/',name),'utf8');
 // A static safety net for the runtime audit tests: changing a mutation route
 // or delegating a handler to a new service requires an explicit audit review.
 const mechanisms=new Map([
+  ['PUT /api/product-manager/inbox/:id/reply','auditWrite('],
   ['POST /api/product-manager/notes','auditWrite('],
   ['PATCH /api/product-manager/notes/:id','auditWrite('],
   ['DELETE /api/product-manager/notes/:id','auditWrite('],

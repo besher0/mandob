@@ -4,6 +4,7 @@ import {today} from '../../lib/formValues';
 import {useData} from '../../lib/dataHooks';
 
 function RepPlanProducts({refresh,user,navigate}:Any){
+  const {data:replies,error:replyError}=useData('/rep/product-manager-replies',refresh);
   const {data:pmNotes,error:pmError}=useData('/rep/product-manager-notes',refresh);
   const {data:plan,error:planError}=useData('/rep-plan',refresh);
   const {data:workspace,error:workspaceError}=useData('/rep-workspace-summary',refresh);
@@ -87,6 +88,11 @@ function RepPlanProducts({refresh,user,navigate}:Any){
     <div className="rep-legacy-company-note">
       {plan?.managerInstructions||'لا توجد تعليمات جديدة من المدير حالياً.'}
     </div>
+    <div className="rep-section-heading"><h2>ردود مدير المنتج على ملاحظاتي</h2></div>
+    {replyError?<Notice kind="error">{replyError}</Notice>:replies?.length?replies.map((n:Any)=>
+      <div key={n.id} className="rep-legacy-company-note" style={{whiteSpace:'pre-wrap'}}>
+        <strong>ملاحظتي</strong><p>{n.body}</p><strong>رد مدير المنتج</strong><p>{n.reply?.body}</p>
+      </div>):<Empty text="لا توجد ردود على ملاحظاتك حتى الآن"/>}
     <div className="rep-section-heading"><h2>ملاحظات مدير المنتج</h2></div>
     {pmError?<Notice kind="error">{pmError}</Notice>:pmNotes?.length?pmNotes.map((n:Any)=><div key={n.id} className="rep-legacy-company-note" style={{whiteSpace:'pre-wrap'}}>{n.body}</div>):<Empty text="لا توجد ملاحظات جديدة"/>}
   </div>;

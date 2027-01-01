@@ -9,7 +9,7 @@ type Recipient={id:string;name:string};
 type Targets={teams:Recipient[];reps:Recipient[]};
 type TargetType='ALL'|'TEAM'|'REP';
 type Note={id:string;body:string;createdAt:string;authorName?:string;
-  targetType:TargetType;targetId:string|null};
+  targetType:TargetType;targetId:string|null;reply?:{body:string;updatedAt:string}|null};
 type Props={section:string;refresh:number;done:()=>void};
 const emptyDraft={id:'',targetType:'ALL' as TargetType,targetId:'',body:''};
 const dateFormat=new Intl.DateTimeFormat('ar-SY',{dateStyle:'medium',timeStyle:'short'});
@@ -19,6 +19,8 @@ export function ProductManagerPage({section,refresh,done}:Props){
   const {data,error}=useData<Note[]>('/product-manager/'+(inbox?'inbox':'notes'),refresh);
   const {data:targets,error:targetError}=useData<Targets>(inbox?null:'/product-manager/targets',refresh);
   const [draft,setDraft]=useState(emptyDraft);
+  const [replyId,setReplyId]=useState('');
+  const [replyBody,setReplyBody]=useState('');
   const [busy,setBusy]=useState(false);
   const [failure,setFailure]=useState('');
   const [message,setMessage]=useState('');
@@ -54,6 +56,13 @@ export function ProductManagerPage({section,refresh,done}:Props){
     const payload={targetType,targetId:targetType==='ALL'?null:targetId,body:body.trim()};
     void mutate(()=>id?patch('/product-manager/notes/'+id,payload):post('/product-manager/notes',payload),
       id?'تم تعديل الملاحظة':'تم إرسال الملاحظة',true);
+  }
+  function saveReply(noteId:string){
+    if(!replyBody.trim())return;
+    void mutate(async()=>{
+      await api('/product-manager/inbox/'+noteId+'/reply',{method:'PUT',body:JSON.stringify({body:replyBody.trim()})});
+      setReplyId('');setReplyBody('');
+    },'تم إرسال الرد للمندوب',false);
   }
   function remove(noteId:string){
     if(!window.confirm('حذف الملاحظة؟'))return;
@@ -107,6 +116,18 @@ export function ProductManagerPage({section,refresh,done}:Props){
             <time dateTime={note.createdAt}>{dateFormat.format(new Date(note.createdAt))}</time></div>
         </header>
         <p dir="auto">{note.body}</p>
+        {inbox&&<>
+          {note.reply&&<div className="rep-legacy-company-note"><strong>رد مدير المنتج</strong>
+            <p dir="auto">{note.reply.body}</p></div>}
+          {replyId===note.id?<form className="notes-composer" onSubmit={e=>{e.preventDefault();saveReply(note.id)}}>
+            <label>الرد على المندوب<textarea required maxLength={2000} rows={4} value={replyBody}
+              onChange={e=>setReplyBody(e.target.value)}/></label>
+            <div className="note-actions"><button className="btn primary" disabled={busy||!replyBody.trim()} type="submit">إرسال الرد</button>
+              <button type="button" disabled={busy} onClick={()=>setReplyId('')}>إلغاء</button></div>
+          </form>:<div className="note-actions"><button type="button" disabled={busy} onClick={()=>{
+            setReplyId(note.id);setReplyBody(note.reply?.body||'');setMessage('');setFailure('');
+          }}>{note.reply?'تعديل الرد':'رد على المندوب'}</button></div>}
+        </>}
         {!inbox&&<div className="note-actions">
           <button type="button" disabled={busy} onClick={()=>edit(note)}><ThemeIcon name="edit" size={17}/>تعديل</button>
           <button type="button" className="note-delete" disabled={busy} onClick={()=>remove(note.id)}>

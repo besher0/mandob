@@ -1,17 +1,22 @@
-import {useState} from 'react';
+import {useState,useEffect} from 'react';
 import {Notice,Empty} from '../../components/FormPrimitives';
 import type {VisitHistoryRow} from '../../types/records';
 import {typeLabels} from '../../lib/appHelpers';
 import {useData} from '../../lib/dataHooks';
+import {VisitContentEditor,visitEditDeadline} from '../visits/VisitContentEditor';
 import {RepAccountHeader} from './RepAccountHeader';
 
 function RepVisitHistory({refresh,navigate}:{refresh:number;navigate:(key:string)=>void}){
+  const [editing,setEditing]=useState<VisitHistoryRow|null>(null);
+  const [revision,setRevision]=useState(0);
+  const [,tick]=useState(0);
+  useEffect(()=>{const timer=setInterval(()=>tick(v=>v+1),15000);return ()=>clearInterval(timer)},[]);
   const [typeFilter,setTypeFilter]=useState('');
   const [page,setPage]=useState(0);
   const [opened,setOpened]=useState('');
   const query=new URLSearchParams({limit:'50',offset:String(page*50)});
   if(typeFilter)query.set('type',typeFilter);
-  const {data,error}=useData<VisitHistoryRow[]>('/visits?'+query.toString(),refresh);
+  const {data,error}=useData<VisitHistoryRow[]>('/visits?'+query.toString(),refresh+':'+revision);
   function visitAreaNames(visit:VisitHistoryRow){
     const names=[...new Set<string>((visit.targets||[]).map((target)=>
       String(target.areaNameAtVisit||'').trim()).filter(Boolean))];
@@ -50,6 +55,7 @@ function RepVisitHistory({refresh,navigate}:{refresh:number;navigate:(key:string
         onClick={()=>setOpened(previous=>previous===visit.id?'':visit.id)}>
         {opened===visit.id?'إغلاق التفاصيل':'عرض التفاصيل'}
       </button>
+      {Date.now()<visitEditDeadline(visit.createdAt)&&<button type="button" className="btn outline" onClick={()=>setEditing(visit)}>فتح وتعديل الجولة</button>}
       {opened===visit.id&&<div className="rep-legacy-saved-report rep-full-visit-detail">
         <div className="rep-legacy-activity-head">
           <strong>تفاصيل جولة {typeLabels[visit.type]||visit.type}</strong>
@@ -78,6 +84,7 @@ function RepVisitHistory({refresh,navigate}:{refresh:number;navigate:(key:string
         </div>}
       </div>}
     </div>)}
+    {editing&&<VisitContentEditor visit={editing} onClose={()=>setEditing(null)} onSaved={()=>{setEditing(null);setRevision(v=>v+1)}}/>}
     {data&&<div className="rep-medical-pagination">
       <button type="button" className="btn small outline" disabled={page===0}
         onClick={()=>{setPage(v=>Math.max(0,v-1));setOpened('');}}>السابقة</button>

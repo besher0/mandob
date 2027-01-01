@@ -1,5 +1,5 @@
 'use strict';
-const {prisma,HttpError,companyId,asDate,validateLocation}=require('./auth');
+const {prisma,HttpError,companyId,visitScope,asDate,validateLocation}=require('./auth');
 const {sameVisit}=require('./domain');
 const {parseTargetSamples}=require('./target-samples');
 const {doctorTargetWhere}=require('./doctor-access');
@@ -204,12 +204,12 @@ async function submitVisit(user,input){
     throw err;
   }
 }
-async function adminVisitTransaction(user,id,work){
-  if(user.role!=='COMPANY_ADMIN')throw new HttpError(403,'ليس لديك صلاحية');
+async function adminVisitTransaction(user,id,work,allowTeam=false){
+  if(user.role!=='COMPANY_ADMIN'&&!(allowTeam&&user.role==='TEAM_MANAGER'))throw new HttpError(403,'ليس لديك صلاحية');
   const c=companyId(user);
   try{
     return await prisma.$transaction(async tx=>{
-      const visit=await tx.visit.findFirst({where:{id,companyId:c},select:{id:true,repId:true,clientVisitId:true}});
+      const visit=await tx.visit.findFirst({where:{...visitScope(user),id},select:{id:true,repId:true,clientVisitId:true}});
       if(!visit)throw new HttpError(404,'الجولة غير موجودة');
       return work(tx,visit,c);
     },{isolationLevel:'Serializable',maxWait:10000,timeout:20000});
@@ -233,15 +233,19 @@ async function adminEditVisit(user,id,payload){
     const updated=await tx.visit.update({where:{id},data,select:visitHistorySelect});
     await tx.auditLog.create({data:{companyId:c,actorId:user.id,action:'UPDATE',entity:'VISIT',entityId:id}});
     return listVisit(updated);
-  });
+  },true);
 }
 async function adminDeleteVisit(user,id){
   return adminVisitTransaction(user,id,async(tx,visit,c)=>{
     // Reverse only actual recorded consumption, not quantities on legacy tours.
-    const debits=await tx.sampleMovement.findMany({where:{companyId:c,visitId:id,
-      movementType:'VISIT_CONSUMPTION',sourceType:'REP',sourceId:visit.repId}});
-    for(const debit of debits)await moveSampleStock(tx,{companyId:c,productId:debit.productId,
-      from:null,to:{type:'REP',id:visit.repId},quantity:debit.quantity,actorId:user.id,
+    const movements=await tx.sampleMovement.findMany({where:{companyId:c,visitId:id,
+      OR:[{movementType:'VISIT_CONSUMPTION',sourceType:'REP',sourceId:visit.repId},
+        {movementType:'VISIT_REVERSAL',targetType:'REP',targetId:visit.repId}]}});
+    const net=new Map();
+    for(const m of movements)net.set(m.productId,(net.get(m.productId)||0)+
+      (m.movementType==='VISIT_CONSUMPTION'?m.quantity:-m.quantity));
+    for(const [productId,quantity] of net)if(quantity>0)await moveSampleStock(tx,{companyId:c,productId,
+      from:null,to:{type:'REP',id:visit.repId},quantity,actorId:user.id,
       movementType:'VISIT_REVERSAL',visitId:id});
     await tx.visit.delete({where:{id}}); // DB cascades targets and products.
     await tx.auditLog.createMany({data:[

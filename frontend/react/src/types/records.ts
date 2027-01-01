@@ -6,6 +6,7 @@ export interface UserOption extends DirectoryOption {role:Role}
 export type VisitType='DOCTOR'|'PHARMACY'|'HOSPITAL';
 export interface VisitTarget {
   id:string|null;name?:string;areaIdAtVisit:string|null;areaNameAtVisit:string|null;
+  samples?:{id:string;quantity:number;name:string|null}[]|null;
 }
 export interface VisitProduct {id:string;name:string|null;quantity:number}
 export interface VisitLocation {

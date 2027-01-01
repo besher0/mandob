@@ -7,6 +7,7 @@ import {typeLabels} from '../../lib/appHelpers';
 import {api,patch} from '../../lib/appData';
 import {today} from '../../lib/formValues';
 import {useData} from '../../lib/dataHooks';
+import {VisitContentEditor} from '../visits/VisitContentEditor';
 import {ManagerLegacyHead} from './ManagerUi';
 import {useCloseOnEscape} from '../../hooks/useCloseOnEscape';
 
@@ -39,17 +40,19 @@ function ManagerVisitDetailsModal({selected,onClose}:{selected:VisitDetails|null
 function LegacyManagerVisitsPage({refresh,companyAdmin=false,done,governorate='all'}:{refresh:number;companyAdmin?:boolean;done?:()=>void;governorate?:string}){
   const {data:teams}=useData<DirectoryOption[]>(companyAdmin?'/teams':null,refresh);
   const [teamId,setTeamId]=useState('');
+  const [contentEdit,setContentEdit]=useState<VisitHistoryRow|null>(null);
+  const [revision,setRevision]=useState(0);
   const [edit,setEdit]=useState<VisitHistoryRow|null>(null);
   const [editDate,setEditDate]=useState(''),[editNote,setEditNote]=useState('');
   const [mutationBusy,setMutationBusy]=useState(false),[mutationError,setMutationError]=useState('');
   async function changeVisit(id:string,remove=false){
-    if(!companyAdmin||mutationBusy)return;
+    if(mutationBusy||remove&&!companyAdmin)return;
     if(remove&&!window.confirm('حذف الجولة وكل زياراتها وإرجاع كميات العينات المخصومة المسجلة إلى رصيد المندوب؟'))return;
     setMutationBusy(true);setMutationError('');
     try{
       if(remove)await api('/visits/'+encodeURIComponent(id),{method:'DELETE'});
       else await patch('/visits/'+encodeURIComponent(id),{visitDate:editDate,note:editNote});
-      setEdit(null);setSelected(null);setPage(0);done?.();
+      setEdit(null);setSelected(null);setPage(0);setRevision(v=>v+1);done?.();
     }catch(e:unknown){setMutationError(e instanceof Error?e.message:'تعذر حفظ التعديل');}
     finally{setMutationBusy(false);}
   }
@@ -67,7 +70,7 @@ function LegacyManagerVisitsPage({refresh,companyAdmin=false,done,governorate='a
   if(areaId)params.set('areaId',areaId);
   if(search.trim())params.set('search',search.trim());
   if(from)params.set('from',from);if(to)params.set('to',to);
-  const {data,error}=useData<VisitHistoryRow[]>('/visits?'+params.toString(),refresh);
+  const {data,error}=useData<VisitHistoryRow[]>('/visits?'+params.toString(),refresh+':'+revision);
   const shown=data||[];
   const reset=()=>{setSearch('');setType('');setRepId('');setAreaId('');setTeamId('');
     setFrom('');setTo('');setPage(0);};
@@ -123,7 +126,7 @@ function LegacyManagerVisitsPage({refresh,companyAdmin=false,done,governorate='a
           <td>{visit.repName}</td><td>{typeLabels[visit.type]||visit.type}</td>
           <td>{[...new Set((visit.targets||[]).map((x)=>x.areaNameAtVisit).filter(Boolean))].join('، ')||'—'}</td>
           <td>{visit.targets?.length||0}</td><td>{visit.visitDate}</td>
-          <td><button className="btn" type="button" onClick={()=>setSelected(visit)}>عرض التفاصيل</button>{companyAdmin&&<><button type="button" className="btn secondary" disabled={mutationBusy} onClick={()=>{setMutationError('');setEdit(visit);setEditDate(visit.visitDate);setEditNote(visit.note||'')}}>تعديل</button><button type="button" className="btn danger" disabled={mutationBusy} onClick={()=>changeVisit(visit.id,true)}>حذف</button></>}</td>
+          <td><button className="btn" type="button" onClick={()=>setSelected(visit)}>عرض التفاصيل</button><button type="button" className="btn secondary" onClick={()=>setContentEdit(visit)}>تعديل الجهات والعينات</button>{<><button type="button" className="btn secondary" disabled={mutationBusy} onClick={()=>{setMutationError('');setEdit(visit);setEditDate(visit.visitDate);setEditNote(visit.note||'')}}>تعديل</button>{companyAdmin&&<button type="button" className="btn danger" disabled={mutationBusy} onClick={()=>changeVisit(visit.id,true)}>حذف</button>}</>}</td>
         </tr>)}</tbody></table>}
     </div>
     <div className="manager-pagination">
@@ -133,6 +136,7 @@ function LegacyManagerVisitsPage({refresh,companyAdmin=false,done,governorate='a
       <button className="btn secondary" type="button" disabled={!data||data.length<100}
         onClick={()=>setPage(n=>n+1)}>التالي</button>
     </div>
+    {contentEdit&&<VisitContentEditor visit={contentEdit} onClose={()=>setContentEdit(null)} onSaved={()=>{setContentEdit(null);setRevision(v=>v+1);done?.()}}/>}
     {edit&&<div className="modal-backdrop show manager-inline-modal"><div className="modal" role="dialog" aria-modal="true" aria-label="تعديل الجولة"><div className="modal-head"><h3>تعديل الجولة</h3><button type="button" className="close-btn" onClick={()=>setEdit(null)}>✕</button></div><form onSubmit={e=>{e.preventDefault();changeVisit(edit.id)}}><label className="field">التاريخ<input required type="date" max={today()} value={editDate} onChange={e=>setEditDate(e.target.value)}/></label><label className="field">الملاحظة<textarea maxLength={2000} value={editNote} onChange={e=>setEditNote(e.target.value)}/></label>{mutationError&&<Notice kind="error">{mutationError}</Notice>}<button className="btn" disabled={mutationBusy} type="submit">حفظ</button></form></div></div>}
     <ManagerVisitDetailsModal selected={selected} onClose={()=>setSelected(null)}/>
   </div>;

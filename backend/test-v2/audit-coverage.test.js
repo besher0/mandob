@@ -48,6 +48,7 @@ const mechanisms=new Map([
   ['PATCH /api/products/:id','auditWrite('],
   ['POST /api/rep-reports','auditWrite('],
   ['POST /api/visits','submitVisit('],
+  ['PATCH /api/visits/:id/content','editVisitContent('],
   ['POST /api/leaves','submitLeave('],
   ['PATCH /api/leaves/:id/status','reviewLeave('],
   ['PATCH /api/settings','auditWrite('],
@@ -83,6 +84,7 @@ test('all registered JSON mutation routes have an explicit audit mechanism',()=>
 test('every mutation delegation records an audit inside its write transaction',()=>{
   const serviceChecks={
     'route-policy.js':['async function auditWrite(', 'prisma.$transaction(', 'tx.auditLog.create('],
+    'visit-edit-service.js':['async function editVisitContent(', 'prisma.$transaction(', 'tx.auditLog.create('],
     'visit-service.js':['async function submitVisit(', 'prisma.$transaction(', 'tx.auditLog.create('],
     'leave-service.js':['async function submitLeave(', 'async function reviewLeave(', 'prisma.$transaction(', 'tx.auditLog.create('],
     'doctor-import-service.js':['async function commitDoctors(', 'prisma.$transaction(', 'tx.auditLog.create('],

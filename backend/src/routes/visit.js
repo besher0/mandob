@@ -3,6 +3,7 @@ const {prisma,HttpError,requireRole,visitScope,asDate,requireString,safeInt}=req
 const {submitVisit,listVisit,visitHistorySelect,adminEditVisit,adminDeleteVisit}=require('../visit-service');
 const {validId,requireCompany}=require('../route-helpers');
 const {checkedInput}=require('../request-validation');
+const {visitEditOptions,editVisitContent}=require('../visit-edit-service');
 
 function registerVisitRoutes(route){
   route('get','/api/visits',async(req,res)=>{
@@ -55,8 +56,15 @@ function registerVisitRoutes(route){
     });
     res.json(visits.map(listVisit));
   });
+  route('get','/api/visits/:id/edit-options',async(req,res)=>{
+    res.json(await visitEditOptions(req.user,validId(req.params.id)));
+  });
+  route('patch','/api/visits/:id/content',async(req,res)=>{
+    checkedInput(req.body,['targetIds','areaByTarget','targetSamples']);
+    res.json(await editVisitContent(req.user,validId(req.params.id),req.body));
+  });
   route('patch','/api/visits/:id',async(req,res)=>{
-    requireRole(req.user,['COMPANY_ADMIN']);
+    requireRole(req.user,['COMPANY_ADMIN','TEAM_MANAGER']);
     checkedInput(req.body,['visitDate','note']);
     res.json(await adminEditVisit(req.user,validId(req.params.id),req.body));
   });

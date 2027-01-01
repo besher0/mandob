@@ -5,15 +5,17 @@ import {api,patch} from '../../lib/appData';
 import {today} from '../../lib/formValues';
 import {useData} from '../../lib/dataHooks';
 import {RepresentativeRosterTable} from '../manager/RepresentativeRosterTable';
-import {CompanyModal} from './CompanyModal';
-import {typeLabels} from '../../lib/appHelpers';
+import {ManagerRepDetailsV2} from '../../ManagerRepDetailsV2';
+import {ManagerVisitDetailsModal} from '../manager/ManagerVisitsPage';
 
 function CompanyRepresentativesTable({refresh,cityFilter,provinces,onEdit}:Any){
   const {data:settings}=useData('/settings',refresh);
   const [statusBusy,setStatusBusy]=useState(false);
   const [selected,setSelected]=useState<Any>(null);
-  const {data:recentVisits,error:visitsError}=useData(
-    selected?'/visits?limit=100&repId='+encodeURIComponent(selected.id):null,refresh);
+  const {data:detail,error:detailError}=useData(
+    selected?'/company/reps/'+encodeURIComponent(selected.id)+'/detail':null,refresh);
+  const {data:targets,error:targetsError}=useData(
+    selected?'/company/reps/'+encodeURIComponent(selected.id)+'/v2-targets':null,refresh);
   const [query,setQuery]=useState('');
   const [debounced,setDebounced]=useState('');
   const [page,setPage]=useState(0);
@@ -67,6 +69,15 @@ function CompanyRepresentativesTable({refresh,cityFilter,provinces,onEdit}:Any){
   }
   const totalPages=Math.ceil(total/pageSize);
   const hasMore=(page+1)*pageSize<total;
+  if(selected)return <div className="company-manager-parity">
+    {detailError&&<Notice kind="error">{detailError}</Notice>}
+    {targetsError&&<Notice kind="error">{targetsError}</Notice>}
+    <ManagerRepDetailsV2 rep={detail?.rep||selected} targets={targets} detail={detail}
+      onBack={()=>setSelected(null)} backLabel="العودة للمندوبين"
+      onEdit={()=>{onEdit(selected.id);setSelected(null)}}
+      onManageAreas={()=>{onEdit(selected.id);setSelected(null)}}
+      renderVisitDetails={(visit,onClose)=><ManagerVisitDetailsModal selected={visit} onClose={onClose}/>}/>
+  </div>;
   return <section className="dashboard-card company-representatives-panel"
       aria-label="جدول المندوبين">
     <div className="card-heading"><div><h3>المندوبون</h3>
@@ -98,23 +109,6 @@ function CompanyRepresentativesTable({refresh,cityFilter,provinces,onEdit}:Any){
         onEdit={onEdit} onDetails={id=>setSelected(items.find(rep=>rep.id===id))}
         />
     }
-    {selected&&<CompanyModal open title="تفاصيل المندوب" onClose={()=>setSelected(null)}>
-      <h3>{selected.name}</h3><p>اسم الدخول {selected.username}</p>
-      <p>الفريق {selected.team?.name||'بدون فريق'}</p>
-      <p>المناطق {(selected.repAreas||[]).map((link:Any)=>link.area?.name).join('، ')||'—'}</p>
-      <p>زيارات الأسبوع {selected.weeklyVisits}</p>
-      <p>آخر نشاط {selected.lastActivity||'لا يوجد نشاط'}</p>
-      <h3>الجولات الأخيرة</h3>
-      {visitsError&&<Notice kind="error">{visitsError}</Notice>}
-      {!recentVisits&&!visitsError&&<p>جارٍ تحميل الجولات...</p>}
-      {recentVisits?.length===0&&<Empty text="لا توجد جولات مسجلة"/>}
-      {(recentVisits||[]).map((visit:Any)=><article className="card" key={visit.id}>
-        <strong>{typeLabels[visit.type]||visit.type} • {visit.visitDate}</strong>
-        <p>{(visit.targets||[]).map((target:Any)=>target.name).join('، ')}</p>
-        <small>{(visit.products||[]).map((p:Any)=>p.name+' × '+p.quantity).join('، ')}</small>
-      </article>)}
-      <button className="btn" type="button" onClick={()=>{onEdit(selected.id);setSelected(null)}}>تعديل</button>
-    </CompanyModal>}
     <div className="company-reps-pagination">
       <span>الصفحة {totalPages?Math.min(page+1,totalPages):0} من {totalPages} •
         {items.length} معروض من أصل {total}</span>

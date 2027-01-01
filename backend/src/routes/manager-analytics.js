@@ -330,11 +330,11 @@ function registerManagerAnalyticsRoutes(route){
   // as visit submission. The rep's current team, permitted specialties and
   // assigned areas determine eligible entities. Visit counts are credited only
   // to this manager's active team at visit time, never another team.
-  route('get','/api/manager/reps/:id/v2-targets',async(req,res)=>{
-    requireRole(req.user,['TEAM_MANAGER']);
+  async function representativeTargets(req,res,companyView=false){
+    requireRole(req.user,companyView?['COMPANY_ADMIN']:['TEAM_MANAGER']);
     const c=companyId(req.user),id=validId(req.params.id);
     const rep=await prisma.user.findFirst({
-      where:{id,...teamRepCriteria(req.user)},
+      where:{id,...(companyView?{companyId:c,role:'REP'}:teamRepCriteria(req.user))},
       include:{repAreas:{select:{areaId:true,area:{select:{id:true,name:true}}}},
         repSpecialties:true,team:{include:{specialties:true}}}
     });
@@ -366,7 +366,7 @@ function registerManagerAnalyticsRoutes(route){
     const doctorIds=doctors.map(d=>d.id);
     const goals=doctorIds.length?await prisma.doctorVisitGoal.findMany({
       where:{companyId:c,cycleStart:start,cycleEnd:end,doctorId:{in:doctorIds},
-        OR:[{scope:'REP',ownerId:id},{scope:'TEAM',ownerId:req.user.teamId}]},
+        OR:[{scope:'REP',ownerId:id},...(rep.teamId?[{scope:'TEAM',ownerId:rep.teamId}]:[])]},
       select:{scope:true,ownerId:true,doctorId:true,target:true}
     }):[];
     const byGoal=new Map(goals.map(goal=>[
@@ -376,7 +376,7 @@ function registerManagerAnalyticsRoutes(route){
     let cursor,loaded=0;
     for(;;){
       const page=await prisma.visitTarget.findMany({
-        where:{visit:{companyId:c,repId:id,teamIdAtVisit:req.user.teamId,
+        where:{visit:{companyId:c,repId:id,...(companyView?{}:{teamIdAtVisit:req.user.teamId}),
           visitDate:{gte:start,lte:end}}},
         select:{id:true,doctorId:true,pharmacyId:true,hospitalId:true,
           visit:{select:{visitDate:true}}},
@@ -404,7 +404,7 @@ function registerManagerAnalyticsRoutes(route){
       const progress=done===0?'UNVISITED':done>=goal?'COMPLETE':'INCOMPLETE';
       const named=[...new Map(areas.filter(Boolean).map(a=>[a.id,a])).values()];
       return {key,id:row.id,type,name:row.name,repId:id,repName:rep.name,
-        teamId:req.user.teamId,teamName:rep.team?.name||'—',
+        teamId:rep.teamId,teamName:rep.team?.name||'—',
         classCode:String(classCode||'—'),specialtyId:specialties[0]||null,
         specialties,areas:named,
         requiredVisits:goal,completedVisits:done,
@@ -414,7 +414,7 @@ function registerManagerAnalyticsRoutes(route){
     };
     const doctorTargets=doctors.map(d=>{
       const target=byGoal.get('REP:'+id+':'+d.id)??
-        byGoal.get('TEAM:'+req.user.teamId+':'+d.id)??
+        (rep.teamId?byGoal.get('TEAM:'+rep.teamId+':'+d.id):undefined)??
         (d.grade==='A'?settings?.frequencyA??4:
           d.grade==='B'?settings?.frequencyB??2:settings?.frequencyC??1);
       return build(d,'DOCTOR',target,
@@ -441,12 +441,11 @@ function registerManagerAnalyticsRoutes(route){
       teamName:rep.team?.name||'—',doctorProgress,doctorTargets,otherTargets,
       totals:{completedVisits:loaded,requiredVisits:required,
         coverage:required?Math.round(done/required*100):0}});
-  });
-
-  route('get','/api/manager/reps/:id/detail',async(req,res)=>{
-    requireRole(req.user,['TEAM_MANAGER']);
+  }
+  async function representativeDetail(req,res,companyView=false){
+    requireRole(req.user,companyView?['COMPANY_ADMIN']:['TEAM_MANAGER']);
     const c=companyId(req.user),id=validId(req.params.id);
-    const rep=await prisma.user.findFirst({where:{id,...teamRepCriteria(req.user)},
+    const rep=await prisma.user.findFirst({where:{id,...(companyView?{companyId:c,role:'REP'}:teamRepCriteria(req.user))},
       select:{id:true,name:true,username:true,active:true,teamId:true,dailyTarget:true,
         annualLeaveBalance:true,repAreas:{include:{area:{select:{id:true,name:true,city:true}}}},
         repSpecialties:true}});
@@ -463,7 +462,7 @@ function registerManagerAnalyticsRoutes(route){
       cycle.start,cycle.end,period,req.query?.onDate);
     // Only tours attributed to this team at visit time belong in the manager
     // drilldown, even if the representative previously worked for another team.
-    const where={companyId:c,repId:id,teamIdAtVisit:req.user.teamId,
+    const where={companyId:c,repId:id,...(companyView?{}:{teamIdAtVisit:req.user.teamId}),
       ...(bounds?{visitDate:{gte:bounds.start,lte:bounds.end}}:{})};
     const [tours,types,targets,latest,lastRows,approvedAnnualLeaves]=await Promise.all([
       prisma.visit.count({where}),
@@ -471,7 +470,7 @@ function registerManagerAnalyticsRoutes(route){
       Promise.all(['DOCTOR','PHARMACY','HOSPITAL'].map(type=>
         prisma.visitTarget.count({where:{visit:{...where,type}}}))),
       prisma.visit.findFirst({where:{companyId:c,repId:id,
-        teamIdAtVisit:req.user.teamId},orderBy:[
+        ...(companyView?{}:{teamIdAtVisit:req.user.teamId})},orderBy:[
         {visitDate:'desc'},{createdAt:'desc'}],select:{visitDate:true}}),
       prisma.visit.findMany({
         where,
@@ -506,7 +505,10 @@ function registerManagerAnalyticsRoutes(route){
           ...target,name:target.name||'—',area:target.areaNameAtVisit||'—'
         }))};
       })});
-  });
-
+  }
+  route('get','/api/manager/reps/:id/v2-targets',(req,res)=>representativeTargets(req,res));
+  route('get','/api/company/reps/:id/v2-targets',(req,res)=>representativeTargets(req,res,true));
+  route('get','/api/manager/reps/:id/detail',(req,res)=>representativeDetail(req,res));
+  route('get','/api/company/reps/:id/detail',(req,res)=>representativeDetail(req,res,true));
 }
 module.exports={registerManagerAnalyticsRoutes};
